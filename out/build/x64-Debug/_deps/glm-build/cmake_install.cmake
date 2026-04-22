@@ -37,3 +37,9 @@ if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   include("C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/glm-build/glm/cmake_install.cmake")
 endif()
 
+string(REPLACE ";" "\n" CMAKE_INSTALL_MANIFEST_CONTENT
+       "${CMAKE_INSTALL_MANIFEST_FILES}")
+if(CMAKE_INSTALL_LOCAL_ONLY)
+  file(WRITE "C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/glm-build/install_local_manifest.txt"
+     "${CMAKE_INSTALL_MANIFEST_CONTENT}")
+endif()

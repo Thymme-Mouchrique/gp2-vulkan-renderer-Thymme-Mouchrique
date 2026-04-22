@@ -1,9 +1,9 @@
 # ninja log v6
-63	677	7926820423463149	_deps/glfw-build/src/CMakeFiles/glfw.dir/init.c.obj	b6b726d915b89b94
-94	126	7926827379666184	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
+67	604	7985754094182781	_deps/glfw-build/src/CMakeFiles/glfw.dir/init.c.obj	8aa07fba0463812a
+43	58	7985756642804631	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
 336	634	7926823623199894	_deps/glfw-build/examples/simple.exe	d07b42ce2e392394
 116	200	7926820423987414	_deps/glfw-build/examples/CMakeFiles/boing.dir/glfw.rc.res	6632b0b5ac16d6f9
-69	670	7926820423518223	_deps/glfw-build/src/CMakeFiles/glfw.dir/monitor.c.obj	a0fc24c15d6f3863
+72	598	7985754094234111	_deps/glfw-build/src/CMakeFiles/glfw.dir/monitor.c.obj	35e7328cc33b73eb
 129	231	7926820424117411	_deps/glfw-build/examples/CMakeFiles/gears.dir/glfw.rc.res	51749d0aeb303e1d
 345	515	7926820426283024	_deps/glfw-build/examples/CMakeFiles/wave.dir/wave.c.obj	ce0e845b56b8667e
 138	243	7926820424207411	_deps/glfw-build/examples/CMakeFiles/heightmap.dir/glfw.rc.res	cd36d53a77674112
@@ -14,7 +14,7 @@
 363	510	7926820426453018	_deps/glfw-build/tests/CMakeFiles/clipboard.dir/clipboard.c.obj	fef63613c24aef
 204	317	7926820424867408	_deps/glfw-build/examples/CMakeFiles/sharing.dir/glfw.rc.res	a83cc6ebf6c36bd7
 176	339	7926820424587415	_deps/glfw-build/examples/CMakeFiles/sharing.dir/sharing.c.obj	d619ef05163c2a04
-90	661	7926820423727423	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_time.c.obj	d9d091793c05236a
+92	594	7985754094440123	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_time.c.obj	3de3cb336b8fa978
 173	345	7926820424557416	_deps/glfw-build/examples/CMakeFiles/particles.dir/__/deps/glad_gl.c.obj	a6bb5124941d65fd
 398	496	7926820426813019	_deps/glfw-build/tests/CMakeFiles/msaa.dir/__/deps/getopt.c.obj	3b5b9c6433195a58
 339	516	7926820426213022	_deps/glfw-build/examples/CMakeFiles/splitview.dir/__/deps/glad_gl.c.obj	9f4cae8d96d1dea8
@@ -25,30 +25,30 @@
 125	362	7926820424077412	_deps/glfw-build/examples/CMakeFiles/gears.dir/gears.c.obj	4a579e51563a18d8
 496	563	7926820427793040	_deps/glfw-build/tests/CMakeFiles/iconify.dir/__/deps/getopt.c.obj	fd319711e7d65c0c
 276	797	7926824170046273	_deps/glfw-build/tests/icon.exe	415a37944c6de5fe
-86	717	7926820423691184	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_monitor.c.obj	4c87fff05c414879
+89	632	7985754094409108	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_monitor.c.obj	ba1aa27df65851e
 145	371	7926820424277417	_deps/glfw-build/examples/CMakeFiles/offscreen.dir/offscreen.c.obj	bf77d5d697099b36
 265	382	7926820425473001	_deps/glfw-build/examples/CMakeFiles/simple.dir/glfw.rc.res	1b9ec3a445b66c2c
 142	389	7926820424247428	_deps/glfw-build/examples/CMakeFiles/heightmap.dir/__/deps/glad_gl.c.obj	8415ecfa7094ac02
 231	386	7926820425139156	_deps/glfw-build/examples/CMakeFiles/sharing.dir/__/deps/glad_gl.c.obj	77854bcc78debc43
 133	393	7926820424157415	_deps/glfw-build/examples/CMakeFiles/gears.dir/__/deps/glad_gl.c.obj	f60322688a4b4034
-101	683	7926820423837419	_deps/glfw-build/src/CMakeFiles/glfw.dir/egl_context.c.obj	5648d24e7c74d34e
+104	602	7985754094555944	_deps/glfw-build/src/CMakeFiles/glfw.dir/egl_context.c.obj	52f1056f0172aba5
 122	398	7926820424047410	_deps/glfw-build/examples/CMakeFiles/boing.dir/__/deps/glad_gl.c.obj	5c07f1fe19a19ed5
-98	675	7926820423807414	_deps/glfw-build/src/CMakeFiles/glfw.dir/wgl_context.c.obj	73a1c1a77be94392
+100	600	7985754094523751	_deps/glfw-build/src/CMakeFiles/glfw.dir/wgl_context.c.obj	f04779eb1bcb325c
 317	406	7926820426003029	_deps/glfw-build/examples/CMakeFiles/splitview.dir/glfw.rc.res	58aa85bdeea2ec8b
 351	422	7926820426343035	_deps/glfw-build/examples/CMakeFiles/wave.dir/glfw.rc.res	fe9b897ef78fee9d
 243	444	7926820425263016	_deps/glfw-build/examples/CMakeFiles/simple.dir/simple.c.obj	cb41f3e21fa52ea5
 386	454	7926820426693024	_deps/glfw-build/tests/CMakeFiles/events.dir/__/deps/getopt.c.obj	4bbc7a4a88078ce5
 358	490	7926820426413034	_deps/glfw-build/examples/CMakeFiles/wave.dir/__/deps/glad_gl.c.obj	3803fd8ae005aa35
-105	668	7926820423877432	_deps/glfw-build/src/CMakeFiles/glfw.dir/osmesa_context.c.obj	ead0c86e83753a49
+107	590	7985754094590136	_deps/glfw-build/src/CMakeFiles/glfw.dir/osmesa_context.c.obj	5fcd96d941903246
 224	593	7926824169524847	_deps/glfw-build/examples/splitview.exe	edaec6ade79369a6
-60	685	7926820423433138	_deps/glfw-build/src/CMakeFiles/glfw.dir/context.c.obj	101860dbe56b3f67
+64	608	7985754094162413	_deps/glfw-build/src/CMakeFiles/glfw.dir/context.c.obj	ede68c954abd4a5c
 228	602	7926824169564886	_deps/glfw-build/examples/wave.exe	d1e8e00b28030418
 274	501	7926820425563007	_deps/glfw-build/examples/CMakeFiles/simple.dir/__/deps/glad_gl.c.obj	9a81f97a33f4d53f
 444	544	7926820427273041	_deps/glfw-build/tests/CMakeFiles/glfwinfo.dir/__/deps/getopt.c.obj	e37b5e1f9f0611af
 310	505	7926820425933018	_deps/glfw-build/examples/CMakeFiles/splitview.dir/splitview.c.obj	9bda8837fec913c7
 382	516	7926820426653018	_deps/glfw-build/tests/CMakeFiles/events.dir/events.c.obj	fb1068fc33b55f4b
 152	302	7926823621360247	_deps/glfw-build/tests/CMakeFiles/inputlag.dir/__/deps/getopt.c.obj	ecdad425164d09fd
-93	663	7926820423757410	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_thread.c.obj	2034196eb352ad6e
+95	583	7985754094460698	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_thread.c.obj	cb7c505075ee2636
 371	517	7926820426533022	_deps/glfw-build/tests/CMakeFiles/clipboard.dir/__/deps/glad_gl.c.obj	6de4d600c11d2711
 501	615	7926820427843029	_deps/glfw-build/tests/CMakeFiles/iconify.dir/__/deps/glad_gl.c.obj	585a6a299399a990
 390	517	7926820426723026	_deps/glfw-build/tests/CMakeFiles/events.dir/__/deps/glad_gl.c.obj	287877ddc0473e92
@@ -61,13 +61,13 @@
 164	606	7926820424477420	_deps/glfw-build/examples/CMakeFiles/particles.dir/__/deps/tinycthread.c.obj	3bb4a686b9bee3ae
 505	604	7926820427883026	_deps/glfw-build/tests/CMakeFiles/monitors.dir/monitors.c.obj	9801476cda4c24a3
 156	608	7926820424387417	_deps/glfw-build/examples/CMakeFiles/particles.dir/particles.c.obj	647968a39329f550
-80	672	7926820423621183	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_init.c.obj	7e57ed47d428538b
-72	666	7926820423548220	_deps/glfw-build/src/CMakeFiles/glfw.dir/vulkan.c.obj	50f71733bcb82da2
-76	679	7926820423586111	_deps/glfw-build/src/CMakeFiles/glfw.dir/window.c.obj	c6f9f2dc3f659bf8
-66	681	7926820423483145	_deps/glfw-build/src/CMakeFiles/glfw.dir/input.c.obj	6e9e7043e2cb913d
-95	687	7926820423787402	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_window.c.obj	81287e48631df12d
-83	689	7926820423661172	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_joystick.c.obj	3212d6d47582cd78
-94	212	7926823620780247	_deps/glfw-build/src/glfw3.lib	42753744f3abb48b
+82	592	7985754094338098	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_init.c.obj	e73f1bb77b85c044
+75	587	7985754094271695	_deps/glfw-build/src/CMakeFiles/glfw.dir/vulkan.c.obj	a224c4c1794eaf1c
+78	596	7985754094293075	_deps/glfw-build/src/CMakeFiles/glfw.dir/window.c.obj	e346ce823b165031
+69	606	7985754094213993	_deps/glfw-build/src/CMakeFiles/glfw.dir/input.c.obj	bcf48b0a46f30588
+98	612	7985754094496774	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_window.c.obj	93b3fca4766bd109
+86	610	7985754094375905	_deps/glfw-build/src/CMakeFiles/glfw.dir/win32_joystick.c.obj	28d59e4308b6e510
+632	700	7985754099843836	_deps/glfw-build/src/glfw3.lib	42753744f3abb48b
 321	622	7926823623049883	_deps/glfw-build/examples/offscreen.exe	5313c0a39e3c10bc
 99	310	7926823620830234	_deps/glfw-build/tests/CMakeFiles/monitors.dir/__/deps/glad_gl.c.obj	fb2874efec643ef1
 112	316	7926823620970275	_deps/glfw-build/tests/CMakeFiles/cursor.dir/__/deps/glad_gl.c.obj	5d28a09972ec5da6
@@ -97,7 +97,7 @@
 191	400	7926823621750237	_deps/glfw-build/tests/CMakeFiles/timeout.dir/__/deps/glad_gl.c.obj	51cda918b0b71f65
 118	439	7926823621020246	_deps/glfw-build/tests/CMakeFiles/empty.dir/empty.c.obj	d6f7bf6fca1592f
 179	482	7926823621630242	_deps/glfw-build/tests/CMakeFiles/threads.dir/threads.c.obj	7b7620934d0faee0
-1250	1288	7926824179786605	_deps/glm-build/glm/glm.lib	78971e6472f62bf
+1232	1267	7985754105838539	_deps/glm-build/glm/glm.lib	78971e6472f62bf
 182	491	7926823621660239	_deps/glfw-build/tests/CMakeFiles/threads.dir/__/deps/tinycthread.c.obj	6b1b4a194894497c
 148	503	7926823621320250	_deps/glfw-build/tests/CMakeFiles/inputlag.dir/inputlag.c.obj	256ecf9080be0da5
 159	504	7926823621430257	_deps/glfw-build/tests/CMakeFiles/joysticks.dir/joysticks.c.obj	655ad55b3c5e7484
@@ -126,31 +126,9 @@
 302	816	7926824170306288	_deps/glfw-build/tests/threads.exe	eda5c9d708756897
 331	826	7926824170596280	_deps/glfw-build/tests/windows.exe	67a7aa11d8580550
 323	828	7926824170526279	_deps/glfw-build/tests/triangle-vulkan.exe	cbfbbf6554b6f861
-90	504	7926827253510692	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-218	1250	7926824169464842	_deps/glm-build/glm/CMakeFiles/glm.dir/detail/glm.cpp.obj	d29cfef67cb0d16a
-1288	1520	7926824180166259	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-190	2990	7926827404110616	build.ninja	5ff92fa91daae41b
+113	1122	7985754094650441	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	d4ffa5078416a321
+110	1232	7985754094620538	_deps/glm-build/glm/CMakeFiles/glm.dir/detail/glm.cpp.obj	d492ab8c10f05e36
+1267	1574	7985754106187102	gp2-vulkan-renderer-Thymme-Mouchrique.exe	72a503f4ee74bd75
+127	3224	7985758940912394	build.ninja	5ff92fa91daae41b
 93	506	7926827253542434	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/vulkan_tutorial.cpp.obj	4382f6e27560d911
-127	3224	7926827404110616	build.ninja	5ff92fa91daae41b
-40	59	7926827411125050	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-67	466	7926827411392966	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-466	580	7926827415382009	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-65	90	7926828652993602	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-54	71	7926829206708337	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-81	504	7926829206982477	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-505	666	7926829211210399	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-66	89	7926830003591228	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-96	498	7926830003891165	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-499	615	7926830007915074	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-95	160	7926830216118287	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-170	593	7926830216858774	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-593	710	7926830221091706	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-85	139	7926831888286891	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-153	570	7926831888967371	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-570	783	7926831893135045	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-66	91	7926833020895646	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-99	514	7926833021215487	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-514	773	7926833025364805	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
-62	81	7926833929107076	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	1a51991299b4e59
-90	539	7926833929387071	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	cb0e6d25a4f4eee5
-540	731	7926833933881068	gp2-vulkan-renderer-Thymme-Mouchrique.exe	d5b075dbaf7b0295
+26	221	7985759480353821	gp2-vulkan-renderer-Thymme-Mouchrique.exe	b59eced4d1e1d9a2
