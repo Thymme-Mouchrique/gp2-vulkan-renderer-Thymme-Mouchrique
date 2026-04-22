@@ -1,20 +1,25 @@
 #version 450
 
+layout(binding = 0) uniform UniformBufferObject
+{
+    float time;
+} ubo;
+
+layout(location = 0) in vec2 inPosition;
+layout(location = 1) in vec3 inColor;
+
 layout(location = 0) out vec3 fragColor;
 
-vec2 positions[3] = vec2[](
-    vec2(0.0, -0.5),
-    vec2(0.5, 0.5),
-    vec2(-0.5, 0.5)
-);
+void main()
+{
+    float angle = ubo.time;
+    mat2 rotation = mat2(
+        cos(angle), -sin(angle),
+        sin(angle),  cos(angle)
+    );
 
-vec3 colors[3] = vec3[](
-    vec3(1.0, 0.0, 0.0),
-    vec3(0.0, 1.0, 0.0),
-    vec3(0.0, 0.0, 1.0)
-);
+    vec2 rotatedPosition = rotation * inPosition;
 
-void main() {
-    gl_Position = vec4(positions[gl_VertexIndex], 0.0, 1.0);
-    fragColor = colors[gl_VertexIndex];
+    gl_Position = vec4(rotatedPosition, 0.0, 1.0);
+    fragColor = inColor;
 }
