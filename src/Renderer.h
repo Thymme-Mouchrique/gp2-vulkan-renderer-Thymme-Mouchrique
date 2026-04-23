@@ -10,8 +10,9 @@
 #include "LogicalDevice.h"
 #include "SwapChain.h"
 #include "Texture.h"
-
 #include "Buffer.h"
+#include "Pipeline.h"
+
 class Renderer
 {
 public:
@@ -27,9 +28,6 @@ public:
 
 private:
     // --- Core creation ---
-    void createRenderPass();
-    void createDescriptorSetLayout();
-    void createGraphicsPipeline();
     void createFramebuffers();
     void createDepthResources();
     void createCommandPool();
@@ -83,10 +81,6 @@ private:
         uint32_t width,
         uint32_t height);
 
-    std::vector<char> readFile(const std::string& filename);
-
-    VkShaderModule createShaderModule(const std::vector<char>& code);
-
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
         VkFormatFeatureFlags features);
@@ -118,9 +112,7 @@ private:
     SwapChain m_SwapChain;
 
     // Render pipeline
-    VkRenderPass m_RenderPass{};
-    VkPipelineLayout m_PipelineLayout{};
-    VkPipeline m_GraphicsPipeline{};
+    Pipeline m_Pipeline;
 
     // Framebuffers
     std::vector<VkFramebuffer> m_SwapChainFramebuffers;
@@ -141,7 +133,6 @@ private:
     std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors
-    VkDescriptorSetLayout m_DescriptorSetLayout{};
     VkDescriptorPool m_DescriptorPool{};
     std::vector<VkDescriptorSet> m_DescriptorSets;
 
