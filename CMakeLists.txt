@@ -29,7 +29,7 @@ add_executable(${PROJECT_NAME}
     "src/Window.cpp"
 
 
- "src/Instance.h" "src/Instance.cpp" "src/PhysicalDevice.h" "src/PhysicalDevice.cpp" "src/LogicalDevice.cpp" "src/LogicalDevice.h" "src/VulkanGlobals.h" "src/VulkanGlobals.cpp" "src/SwapChain.cpp" "src/SwapChain.h" "src/Renderer.h" "src/Renderer.cpp" "src/Texture.h" "src/Texture.cpp" "src/Image.h" "src/Image.cpp")
+ "src/Instance.h" "src/Instance.cpp" "src/PhysicalDevice.h" "src/PhysicalDevice.cpp" "src/LogicalDevice.cpp" "src/LogicalDevice.h" "src/VulkanGlobals.h" "src/VulkanGlobals.cpp" "src/SwapChain.cpp" "src/SwapChain.h" "src/Renderer.h" "src/Renderer.cpp" "src/Texture.h" "src/Texture.cpp" "src/Image.h" "src/Image.cpp" "src/Buffer.h" "src/Buffer.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src

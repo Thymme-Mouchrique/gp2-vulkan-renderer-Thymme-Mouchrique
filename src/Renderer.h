@@ -11,6 +11,7 @@
 #include "SwapChain.h"
 #include "Texture.h"
 
+#include "Buffer.h"
 class Renderer
 {
 public:
@@ -136,12 +137,8 @@ private:
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
     // Buffers
-    VkBuffer m_VertexBuffer{};
-    VkDeviceMemory m_VertexBufferMemory{};
-
-    std::vector<VkBuffer> m_UniformBuffers;
-    std::vector<VkDeviceMemory> m_UniformBuffersMemory;
-    std::vector<void*> m_UniformBuffersMapped;
+    Buffer m_VertexBuffer;
+    std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors
     VkDescriptorSetLayout m_DescriptorSetLayout{};

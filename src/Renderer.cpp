@@ -233,21 +233,9 @@ void Renderer::cleanup()
 
     m_Texture.reset();
 
-    if (m_VertexBuffer != VK_NULL_HANDLE)
-        vkDestroyBuffer(m_LogicalDevice.handle(), m_VertexBuffer, nullptr);
-
-    if (m_VertexBufferMemory != VK_NULL_HANDLE)
-        vkFreeMemory(m_LogicalDevice.handle(), m_VertexBufferMemory, nullptr);
-
-    for (size_t i = 0; i < m_UniformBuffers.size(); i++)
-    {
-        if (m_UniformBuffers[i] != VK_NULL_HANDLE)
-            vkDestroyBuffer(m_LogicalDevice.handle(), m_UniformBuffers[i], nullptr);
-
-        if (m_UniformBuffersMemory[i] != VK_NULL_HANDLE)
-            vkFreeMemory(m_LogicalDevice.handle(), m_UniformBuffersMemory[i], nullptr);
-    }
-
+    m_UniformBuffers.clear();
+    m_VertexBuffer = Buffer{};
+    
     if (m_DescriptorSetLayout != VK_NULL_HANDLE)
     {
         vkDestroyDescriptorSetLayout(m_LogicalDevice.handle(),
@@ -349,9 +337,6 @@ VkShaderModule Renderer::createShaderModule(const std::vector<char>& code)
     return shaderModule;
 }
 
-// ------------------------------------------------------------
-// The rest of the functions (helpers + creation)
-// ------------------------------------------------------------
 void Renderer::createRenderPass()
 {
     VkAttachmentDescription colorAttachment{};
@@ -726,7 +711,7 @@ void Renderer::createDescriptorSets()
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
         VkDescriptorBufferInfo bufferInfo{};
-        bufferInfo.buffer = m_UniformBuffers[i];
+        bufferInfo.buffer = m_UniformBuffers[i].handle();
         bufferInfo.offset = 0;
         bufferInfo.range = sizeof(UniformBufferObject);
 
@@ -762,88 +747,38 @@ void Renderer::createDescriptorSets()
 
 void Renderer::createVertexBuffer()
 {
-    VkBufferCreateInfo bufferInfo{};
-    bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    bufferInfo.size = sizeof(g_Vertices[0]) * g_Vertices.size();
-    bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkDeviceSize bufferSize = sizeof(g_Vertices[0]) * g_Vertices.size();
 
-    if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &m_VertexBuffer) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create vertex buffer!");
-    }
-
-    VkMemoryRequirements memRequirements;
-    vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), m_VertexBuffer, &memRequirements);
-
-    VkMemoryAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocInfo.allocationSize = memRequirements.size;
-    allocInfo.memoryTypeIndex = findMemoryType(
-        memRequirements.memoryTypeBits,
+    m_VertexBuffer = Buffer(
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        bufferSize,
+        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-    if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &m_VertexBufferMemory) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to allocate vertex buffer memory!");
-    }
-
-    void* data = nullptr;
-    vkMapMemory(m_LogicalDevice.handle(), m_VertexBufferMemory, 0, bufferInfo.size, 0, &data);
-    memcpy(data, g_Vertices.data(), static_cast<size_t>(bufferInfo.size));
-    vkUnmapMemory(m_LogicalDevice.handle(), m_VertexBufferMemory);
-
-    vkBindBufferMemory(m_LogicalDevice.handle(), m_VertexBuffer, m_VertexBufferMemory, 0);
+    m_VertexBuffer.write(g_Vertices.data(), bufferSize);
 }
 
 void Renderer::createUniformBuffers()
 {
     VkDeviceSize bufferSize = sizeof(UniformBufferObject);
 
-    m_UniformBuffers.resize(MAX_FRAMES_IN_FLIGHT);
-    m_UniformBuffersMemory.resize(MAX_FRAMES_IN_FLIGHT);
-    m_UniformBuffersMapped.resize(MAX_FRAMES_IN_FLIGHT);
+    m_UniformBuffers.clear();
+    m_UniformBuffers.reserve(MAX_FRAMES_IN_FLIGHT);
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
-        VkBufferCreateInfo bufferInfo{};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferInfo.size = bufferSize;
-        bufferInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-
-        if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &m_UniformBuffers[i]) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create uniform buffer!");
-        }
-
-        VkMemoryRequirements memRequirements;
-        vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), m_UniformBuffers[i], &memRequirements);
-
-        VkMemoryAllocateInfo allocInfo{};
-        allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = memRequirements.size;
-        allocInfo.memoryTypeIndex = findMemoryType(
-            memRequirements.memoryTypeBits,
+        Buffer buffer(
+            m_PhysicalDevice,
+            m_LogicalDevice,
+            bufferSize,
+            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-        if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &m_UniformBuffersMemory[i]) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to allocate uniform buffer memory!");
-        }
-
-        vkBindBufferMemory(m_LogicalDevice.handle(), m_UniformBuffers[i], m_UniformBuffersMemory[i], 0);
-
-        vkMapMemory(
-            m_LogicalDevice.handle(),
-            m_UniformBuffersMemory[i],
-            0,
-            bufferSize,
-            0,
-            &m_UniformBuffersMapped[i]);
+        buffer.map();
+        m_UniformBuffers.push_back(std::move(buffer));
     }
 }
-
 
 uint32_t Renderer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {
@@ -1055,7 +990,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_GraphicsPipeline);
 
-    VkBuffer vertexBuffers[] = { m_VertexBuffer };
+    VkBuffer vertexBuffers[] = { m_VertexBuffer.handle() };
     VkDeviceSize offsets[] = { 0 };
 
     vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
@@ -1106,5 +1041,5 @@ void Renderer::updateUniformBuffer(uint32_t currentImage)
     UniformBufferObject ubo{};
     ubo.time = time;
 
-    memcpy(m_UniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
+    m_UniformBuffers[currentImage].write(&ubo, sizeof(ubo));
 }
