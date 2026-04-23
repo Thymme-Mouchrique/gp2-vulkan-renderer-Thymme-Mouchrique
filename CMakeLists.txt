@@ -29,7 +29,7 @@ add_executable(${PROJECT_NAME}
     "src/Window.cpp"
 
 
-)
+ "src/Instance.h" "src/Instance.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
