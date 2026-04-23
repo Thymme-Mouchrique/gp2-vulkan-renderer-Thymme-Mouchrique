@@ -14,6 +14,7 @@
 #include "Pipeline.h"
 #include "DescriptorManager.h"
 #include "SyncObjects.h"
+#include "CommandSystem.h"
 
 class Renderer
 {
@@ -32,13 +33,8 @@ private:
     // --- Core creation ---
     void createFramebuffers();
     void createDepthResources();
-    void createCommandPool();
-    void createCommandBuffers();
     void createVertexBuffer();
     void createUniformBuffers();
-
-    VkCommandBuffer beginSingleTimeCommands();
-    void endSingleTimeCommands(VkCommandBuffer commandBuffer);
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -71,8 +67,7 @@ private:
     std::vector<VkFramebuffer> m_SwapChainFramebuffers;
 
     // Command system
-    VkCommandPool m_CommandPool{};
-    std::vector<VkCommandBuffer> m_CommandBuffers;
+    CommandSystem m_CommandSystem;
 
     // Sync
     SyncObjects m_SyncObjects;

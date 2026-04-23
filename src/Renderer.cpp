@@ -84,7 +84,11 @@ Renderer::Renderer(Window& window,
     m_SwapChain(physicalDevice, logicalDevice, surface,
         window.width(), window.height())
 {
-    createCommandPool();
+    m_CommandSystem = CommandSystem(
+        m_LogicalDevice,
+        m_PhysicalDevice,
+        MAX_FRAMES_IN_FLIGHT
+    );
     createDepthResources();
 
     m_Pipeline = Pipeline(
@@ -99,7 +103,7 @@ Renderer::Renderer(Window& window,
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
         m_LogicalDevice,
-        m_CommandPool,
+        m_CommandSystem.pool(),
         "textures/texture.jpg"
     );
 
@@ -114,7 +118,6 @@ Renderer::Renderer(Window& window,
         MAX_FRAMES_IN_FLIGHT
     );
 
-    createCommandBuffers();
     m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT);
 }
 
@@ -149,10 +152,11 @@ void Renderer::drawFrame()
     vkResetFences(m_LogicalDevice.handle(), 1,
         &inFlightFence);
 
-    vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
+    VkCommandBuffer commandBuffer = m_CommandSystem.buffer(m_CurrentFrame);
+    vkResetCommandBuffer(commandBuffer, 0);
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
-    recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex);
+    recordCommandBuffer(commandBuffer, imageIndex);
 
     VkSemaphore waitSemaphores[] = {
         m_SyncObjects.imageAvailable(m_CurrentFrame)
@@ -170,7 +174,7 @@ void Renderer::drawFrame()
     submitInfo.pWaitSemaphores = waitSemaphores;
     submitInfo.pWaitDstStageMask = waitStages;
     submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &m_CommandBuffers[m_CurrentFrame];
+    submitInfo.pCommandBuffers = &commandBuffer;
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores = signalSemaphores;
 
@@ -261,8 +265,7 @@ void Renderer::cleanup()
     
     m_SyncObjects = SyncObjects{};
 
-    if (m_CommandPool != VK_NULL_HANDLE)
-        vkDestroyCommandPool(m_LogicalDevice.handle(), m_CommandPool, nullptr);
+    m_CommandSystem = CommandSystem{};
 }
 
 // ------------------------------------------------------------
@@ -316,7 +319,7 @@ void Renderer::createDepthResources()
     m_DepthImage = std::make_unique<Image>(
         m_PhysicalDevice,
         m_LogicalDevice,
-        m_CommandPool,
+        m_CommandSystem.pool(),
         m_SwapChain.extent().width,
         m_SwapChain.extent().height,
         depthFormat,
@@ -334,37 +337,6 @@ void Renderer::createDepthResources()
         1
     );
 }
-void Renderer::createCommandPool()
-{
-    QueueFamilyIndices queueFamilyIndices = m_PhysicalDevice.queueFamilies();
-
-    VkCommandPoolCreateInfo poolInfo{};
-    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
-
-    if (vkCreateCommandPool(m_LogicalDevice.handle(), &poolInfo, nullptr, &m_CommandPool) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create command pool!");
-    }
-}
-
-void Renderer::createCommandBuffers()
-{
-    m_CommandBuffers.resize(MAX_FRAMES_IN_FLIGHT);
-
-    VkCommandBufferAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool = m_CommandPool;
-    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandBufferCount = static_cast<uint32_t>(m_CommandBuffers.size());
-
-    if (vkAllocateCommandBuffers(m_LogicalDevice.handle(), &allocInfo, m_CommandBuffers.data()) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to allocate command buffers!");
-    }
-}
-
 void Renderer::createVertexBuffer()
 {
     VkDeviceSize bufferSize = sizeof(g_Vertices[0]) * g_Vertices.size();
@@ -399,42 +371,6 @@ void Renderer::createUniformBuffers()
         m_UniformBuffers.push_back(std::move(buffer));
     }
 }
-
-VkCommandBuffer Renderer::beginSingleTimeCommands()
-{
-    VkCommandBufferAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandPool = m_CommandPool;
-    allocInfo.commandBufferCount = 1;
-
-    VkCommandBuffer commandBuffer{};
-    vkAllocateCommandBuffers(m_LogicalDevice.handle(), &allocInfo, &commandBuffer);
-
-    VkCommandBufferBeginInfo beginInfo{};
-    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-
-    vkBeginCommandBuffer(commandBuffer, &beginInfo);
-
-    return commandBuffer;
-}
-
-void Renderer::endSingleTimeCommands(VkCommandBuffer commandBuffer)
-{
-    vkEndCommandBuffer(commandBuffer);
-
-    VkSubmitInfo submitInfo{};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &commandBuffer;
-
-    vkQueueSubmit(m_LogicalDevice.graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
-    vkQueueWaitIdle(m_LogicalDevice.graphicsQueue());
-
-    vkFreeCommandBuffers(m_LogicalDevice.handle(), m_CommandPool, 1, &commandBuffer);
-}
-
 
 VkFormat Renderer::findSupportedFormat(const std::vector<VkFormat>& candidates,
     VkImageTiling tiling,
