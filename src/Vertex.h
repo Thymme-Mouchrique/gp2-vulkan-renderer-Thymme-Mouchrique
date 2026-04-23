@@ -7,7 +7,7 @@
 
 struct Vertex
 {
-    float pos[2];
+    float pos[3];
     float color[3];
     float uv[2];
 
@@ -26,7 +26,7 @@ struct Vertex
 
         attributes[0].binding = 0;
         attributes[0].location = 0;
-        attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
+        attributes[0].format = VK_FORMAT_R32G32B32_SFLOAT;
         attributes[0].offset = offsetof(Vertex, pos);
 
         attributes[1].binding = 0;

@@ -1,0 +1,21 @@
+# ninja log v6
+3	53	7986917723971370	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-mkdir	e82d0febec018037
+3	53	7986917723971370	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-mkdir	e82d0febec018037
+54	4345	7986917766893708	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-download	e5bdf2487dad5998
+54	4345	7986917766893708	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-download	e5bdf2487dad5998
+4346	4450	7986917766942475	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-update	69f3298e6570d87
+4346	4450	7986917766942475	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-update	69f3298e6570d87
+4450	4486	7986917768307961	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-patch	dc4c66f55cdc754a
+4450	4486	7986917768307961	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-patch	dc4c66f55cdc754a
+4486	4521	7986917768651559	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-configure	794881947e0c45d8
+4486	4521	7986917768651559	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-configure	794881947e0c45d8
+4521	4557	7986917769013416	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-build	8c17b24727731949
+4521	4557	7986917769013416	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-build	8c17b24727731949
+4557	4595	7986917769396102	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-install	63d1df89dc54ae98
+4557	4595	7986917769396102	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-install	63d1df89dc54ae98
+4595	4633	7986917769775417	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-test	57e2609550e2afc7
+4595	4633	7986917769775417	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-test	57e2609550e2afc7
+4634	4686	7986917770304606	CMakeFiles/tinygltf-populate-complete	df32ead96485b85
+4634	4686	7986917770304606	tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-done	df32ead96485b85
+4634	4686	7986917770304606	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/CMakeFiles/tinygltf-populate-complete	df32ead96485b85
+4634	4686	7986917770304606	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Debug/_deps/tinygltf-subbuild/tinygltf-populate-prefix/src/tinygltf-populate-stamp/tinygltf-populate-done	df32ead96485b85
