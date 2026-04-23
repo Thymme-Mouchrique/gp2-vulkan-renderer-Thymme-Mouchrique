@@ -12,6 +12,7 @@
 #include "Texture.h"
 #include "Buffer.h"
 #include "Pipeline.h"
+#include "DescriptorManager.h"
 
 class Renderer
 {
@@ -33,8 +34,6 @@ private:
     void createCommandPool();
     void createCommandBuffers();
     void createSyncObjects();
-    void createDescriptorPool();
-    void createDescriptorSets();
     void createVertexBuffer();
     void createUniformBuffers();
 
@@ -133,8 +132,7 @@ private:
     std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors
-    VkDescriptorPool m_DescriptorPool{};
-    std::vector<VkDescriptorSet> m_DescriptorSets;
+    DescriptorManager m_DescriptorManager;
 
     // Texture
     std::unique_ptr<Texture> m_Texture;
