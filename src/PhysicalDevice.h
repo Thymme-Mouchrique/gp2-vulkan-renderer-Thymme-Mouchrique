@@ -27,7 +27,6 @@ public:
     PhysicalDevice(VkInstance instance, VkSurfaceKHR surface);
 
     VkPhysicalDevice handle() const { return m_Device; }
-    QueueFamilyIndices queueFamilies() const { return m_QueueFamilies; }
     SwapChainSupportDetails querySwapChainSupport() const;
     QueueFamilyIndices queueFamilies() const;
 

@@ -26,17 +26,12 @@
 #include "Window.h"
 #include "Instance.h"
 #include "PhysicalDevice.h"
+#include "LogicalDevice.h"
+#include "VulkanGlobals.h"
 
 const uint32_t g_WIDTH = 800;
 const uint32_t g_HEIGHT = 600;
 
-const std::vector<const char*> validationLayers = {
-    "VK_LAYER_KHRONOS_validation"
-};
-
-extern const std::vector<const char*> deviceExtensions = {
-    VK_KHR_SWAPCHAIN_EXTENSION_NAME
-};
 #ifdef NDEBUG
 const bool enableValidationLayers = false;
 #else
@@ -115,11 +110,7 @@ private:
 
     VkSurfaceKHR m_Surface{};
     PhysicalDevice m_PhysicalDevice{};
-
-    VkDevice m_Device{};
-
-    VkQueue m_GraphicsQueue{};
-    VkQueue m_PresentQueue{};
+    LogicalDevice m_LogicalDevice{};
 
     VkSwapchainKHR m_SwapChain{};
     std::vector<VkImage> m_SwapChainImages;
@@ -177,7 +168,12 @@ private:
 
         m_PhysicalDevice = PhysicalDevice(m_Instance.handle(), m_Surface);
 
-        createLogicalDevice();
+        m_LogicalDevice = LogicalDevice(
+            m_PhysicalDevice,
+            deviceExtensions,
+            enableValidationLayers
+        );
+
         createSwapChain();
         createImageViews();
         createRenderPass();
@@ -210,40 +206,37 @@ private:
             drawFrame();
         }
 
-        vkDeviceWaitIdle(m_Device);
+        vkDeviceWaitIdle(m_LogicalDevice.handle());
     }
 
     void cleanup()
     {
-        if (m_Device != VK_NULL_HANDLE)
+        if (m_LogicalDevice.handle() != VK_NULL_HANDLE)
         {
-            vkDeviceWaitIdle(m_Device);
+            vkDeviceWaitIdle(m_LogicalDevice.handle());
 
             for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
             {
                 if (m_RenderFinishedSemaphores.size() > i && m_RenderFinishedSemaphores[i] != VK_NULL_HANDLE)
-                    vkDestroySemaphore(m_Device, m_RenderFinishedSemaphores[i], nullptr);
+                    vkDestroySemaphore(m_LogicalDevice.handle(), m_RenderFinishedSemaphores[i], nullptr);
 
                 if (m_ImageAvailableSemaphores.size() > i && m_ImageAvailableSemaphores[i] != VK_NULL_HANDLE)
-                    vkDestroySemaphore(m_Device, m_ImageAvailableSemaphores[i], nullptr);
+                    vkDestroySemaphore(m_LogicalDevice.handle(), m_ImageAvailableSemaphores[i], nullptr);
 
                 if (m_InFlightFences.size() > i && m_InFlightFences[i] != VK_NULL_HANDLE)
-                    vkDestroyFence(m_Device, m_InFlightFences[i], nullptr);
+                    vkDestroyFence(m_LogicalDevice.handle(), m_InFlightFences[i], nullptr);
             }
 
             for (size_t i = 0; i < m_UniformBuffers.size(); i++)
             {
                 if (m_UniformBuffers[i] != VK_NULL_HANDLE)
-                    vkDestroyBuffer(m_Device, m_UniformBuffers[i], nullptr);
+                    vkDestroyBuffer(m_LogicalDevice.handle(), m_UniformBuffers[i], nullptr);
 
                 if (m_UniformBuffersMemory[i] != VK_NULL_HANDLE)
-                    vkFreeMemory(m_Device, m_UniformBuffersMemory[i], nullptr);
+                    vkFreeMemory(m_LogicalDevice.handle(), m_UniformBuffersMemory[i], nullptr);
             }
 
             cleanupSwapChain();
-
-            vkDestroyDevice(m_Device, nullptr);
-            m_Device = VK_NULL_HANDLE;
         }
 
         if (m_Surface != VK_NULL_HANDLE)
@@ -258,44 +251,44 @@ private:
         {
             if (framebuffer != VK_NULL_HANDLE)
             {
-                vkDestroyFramebuffer(m_Device, framebuffer, nullptr);
+                vkDestroyFramebuffer(m_LogicalDevice.handle(), framebuffer, nullptr);
             }
         }
         m_SwapChainFramebuffers.clear();
 
         if (m_DepthImageView != VK_NULL_HANDLE)
         {
-            vkDestroyImageView(m_Device, m_DepthImageView, nullptr);
+            vkDestroyImageView(m_LogicalDevice.handle(), m_DepthImageView, nullptr);
             m_DepthImageView = VK_NULL_HANDLE;
         }
 
         if (m_DepthImage != VK_NULL_HANDLE)
         {
-            vkDestroyImage(m_Device, m_DepthImage, nullptr);
+            vkDestroyImage(m_LogicalDevice.handle(), m_DepthImage, nullptr);
             m_DepthImage = VK_NULL_HANDLE;
         }
 
         if (m_DepthImageMemory != VK_NULL_HANDLE)
         {
-            vkFreeMemory(m_Device, m_DepthImageMemory, nullptr);
+            vkFreeMemory(m_LogicalDevice.handle(), m_DepthImageMemory, nullptr);
             m_DepthImageMemory = VK_NULL_HANDLE;
         }
 
         if (m_GraphicsPipeline != VK_NULL_HANDLE)
         {
-            vkDestroyPipeline(m_Device, m_GraphicsPipeline, nullptr);
+            vkDestroyPipeline(m_LogicalDevice.handle(), m_GraphicsPipeline, nullptr);
             m_GraphicsPipeline = VK_NULL_HANDLE;
         }
 
         if (m_PipelineLayout != VK_NULL_HANDLE)
         {
-            vkDestroyPipelineLayout(m_Device, m_PipelineLayout, nullptr);
+            vkDestroyPipelineLayout(m_LogicalDevice.handle(), m_PipelineLayout, nullptr);
             m_PipelineLayout = VK_NULL_HANDLE;
         }
 
         if (m_RenderPass != VK_NULL_HANDLE)
         {
-            vkDestroyRenderPass(m_Device, m_RenderPass, nullptr);
+            vkDestroyRenderPass(m_LogicalDevice.handle(), m_RenderPass, nullptr);
             m_RenderPass = VK_NULL_HANDLE;
         }
 
@@ -303,14 +296,14 @@ private:
         {
             if (imageView != VK_NULL_HANDLE)
             {
-                vkDestroyImageView(m_Device, imageView, nullptr);
+                vkDestroyImageView(m_LogicalDevice.handle(), imageView, nullptr);
             }
         }
         m_SwapChainImageViews.clear();
 
         if (m_SwapChain != VK_NULL_HANDLE)
         {
-            vkDestroySwapchainKHR(m_Device, m_SwapChain, nullptr);
+            vkDestroySwapchainKHR(m_LogicalDevice.handle(), m_SwapChain, nullptr);
             m_SwapChain = VK_NULL_HANDLE;
         }
 
@@ -328,7 +321,7 @@ private:
             glfwWaitEvents();
         }
 
-        vkDeviceWaitIdle(m_Device);
+        vkDeviceWaitIdle(m_LogicalDevice.handle());
 
         cleanupSwapChain();
 
@@ -362,53 +355,6 @@ private:
         if (glfwCreateWindowSurface(m_Instance.handle(), m_Window.handle(), nullptr, &m_Surface) != VK_SUCCESS) {
             throw std::runtime_error("failed to create window surface!");
         }
-    }
-
-    void createLogicalDevice()
-    {
-        QueueFamilyIndices indices = m_PhysicalDevice.queueFamilies();
-
-        std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
-        std::set<uint32_t> uniqueQueueFamilies = {
-            indices.graphicsFamily.value(),
-            indices.presentFamily.value()
-        };
-
-        float queuePriority = 1.0f;
-        for (uint32_t queueFamily : uniqueQueueFamilies) {
-            VkDeviceQueueCreateInfo queueCreateInfo{};
-            queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-            queueCreateInfo.queueFamilyIndex = queueFamily;
-            queueCreateInfo.queueCount = 1;
-            queueCreateInfo.pQueuePriorities = &queuePriority;
-            queueCreateInfos.push_back(queueCreateInfo);
-        }
-
-        VkPhysicalDeviceFeatures deviceFeatures{};
-
-        VkDeviceCreateInfo createInfo{};
-        createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-        createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
-        createInfo.pQueueCreateInfos = queueCreateInfos.data();
-        createInfo.pEnabledFeatures = &deviceFeatures;
-
-        createInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
-        createInfo.ppEnabledExtensionNames = deviceExtensions.data();
-
-        if (enableValidationLayers) {
-            createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
-            createInfo.ppEnabledLayerNames = validationLayers.data();
-        }
-        else {
-            createInfo.enabledLayerCount = 0;
-        }
-
-        if (vkCreateDevice(m_PhysicalDevice.handle(), &createInfo, nullptr, &m_Device) != VK_SUCCESS) {
-            throw std::runtime_error("failed to create logical device!");
-        }
-
-        vkGetDeviceQueue(m_Device, indices.graphicsFamily.value(), 0, &m_GraphicsQueue);
-        vkGetDeviceQueue(m_Device, indices.presentFamily.value(), 0, &m_PresentQueue);
     }
 
     void createSwapChain()
@@ -459,13 +405,15 @@ private:
         createInfo.clipped = VK_TRUE;
         createInfo.oldSwapchain = VK_NULL_HANDLE;
 
-        if (vkCreateSwapchainKHR(m_Device, &createInfo, nullptr, &m_SwapChain) != VK_SUCCESS) {
+        std::cout << "Surface = " << m_Surface << std::endl;
+
+        if (vkCreateSwapchainKHR(m_LogicalDevice.handle(), &createInfo, nullptr, &m_SwapChain) != VK_SUCCESS) {
             throw std::runtime_error("failed to create swap chain!");
         }
 
-        vkGetSwapchainImagesKHR(m_Device, m_SwapChain, &imageCount, nullptr);
+        vkGetSwapchainImagesKHR(m_LogicalDevice.handle(), m_SwapChain, &imageCount, nullptr);
         m_SwapChainImages.resize(imageCount);
-        vkGetSwapchainImagesKHR(m_Device, m_SwapChain, &imageCount, m_SwapChainImages.data());
+        vkGetSwapchainImagesKHR(m_LogicalDevice.handle(), m_SwapChain, &imageCount, m_SwapChainImages.data());
 
         m_SwapChainImageFormat = surfaceFormat.format;
         m_SwapChainExtent = extent;
@@ -497,7 +445,7 @@ private:
         viewInfo.subresourceRange.layerCount = 1;
 
         VkImageView imageView;
-        if (vkCreateImageView(m_Device, &viewInfo, nullptr, &imageView) != VK_SUCCESS)
+        if (vkCreateImageView(m_LogicalDevice.handle(), &viewInfo, nullptr, &imageView) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create image view!");
         }
@@ -528,7 +476,7 @@ private:
 
         VkImageView imageView;
 
-        if (vkCreateImageView(m_Device, &viewInfo, nullptr, &imageView) != VK_SUCCESS)
+        if (vkCreateImageView(m_LogicalDevice.handle(), &viewInfo, nullptr, &imageView) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create image view!");
         }
@@ -585,7 +533,7 @@ private:
         renderPassInfo.subpassCount = 1;
         renderPassInfo.pSubpasses = &subpass;
 
-        if (vkCreateRenderPass(m_Device, &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS)
+        if (vkCreateRenderPass(m_LogicalDevice.handle(), &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create render pass!");
         }
@@ -615,7 +563,7 @@ private:
         layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
         layoutInfo.pBindings = bindings.data();
 
-        if (vkCreateDescriptorSetLayout(m_Device, &layoutInfo, nullptr, &m_DescriptorSetLayout) != VK_SUCCESS)
+        if (vkCreateDescriptorSetLayout(m_LogicalDevice.handle(), &layoutInfo, nullptr, &m_DescriptorSetLayout) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create descriptor set layout!");
         }
@@ -726,7 +674,7 @@ private:
         pipelineLayoutInfo.pushConstantRangeCount = 1;
         pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
 
-        if (vkCreatePipelineLayout(m_Device, &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS)
+        if (vkCreatePipelineLayout(m_LogicalDevice.handle(), &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create pipeline layout!");
         }
@@ -759,13 +707,13 @@ private:
         pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
         pipelineInfo.basePipelineIndex = -1;
 
-        if (vkCreateGraphicsPipelines(m_Device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
+        if (vkCreateGraphicsPipelines(m_LogicalDevice.handle(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create graphics pipeline!");
         }
 
-        vkDestroyShaderModule(m_Device, fragShaderModule, nullptr);
-        vkDestroyShaderModule(m_Device, vertShaderModule, nullptr);
+        vkDestroyShaderModule(m_LogicalDevice.handle(), fragShaderModule, nullptr);
+        vkDestroyShaderModule(m_LogicalDevice.handle(), vertShaderModule, nullptr);
     }
     void createFramebuffers()
     {
@@ -788,7 +736,7 @@ private:
             framebufferInfo.height = m_SwapChainExtent.height;
             framebufferInfo.layers = 1;
 
-            if (vkCreateFramebuffer(m_Device, &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS)
+            if (vkCreateFramebuffer(m_LogicalDevice.handle(), &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS)
             {
                 throw std::runtime_error("failed to create framebuffer!");
             }
@@ -805,7 +753,7 @@ private:
             queueFamilyIndices.graphicsFamily.value();
 
         if (vkCreateCommandPool(
-            m_Device,
+            m_LogicalDevice.handle(),
             &poolInfo,
             nullptr,
             &m_CommandPool) != VK_SUCCESS)
@@ -826,7 +774,7 @@ private:
             static_cast<uint32_t>(m_CommandBuffers.size());
 
         if (vkAllocateCommandBuffers(
-            m_Device,
+            m_LogicalDevice.handle(),
             &allocInfo,
             m_CommandBuffers.data()) != VK_SUCCESS)
         {
@@ -850,13 +798,13 @@ private:
 
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
         {
-            if (vkCreateSemaphore(m_Device, &semaphoreInfo, nullptr,
+            if (vkCreateSemaphore(m_LogicalDevice.handle(), &semaphoreInfo, nullptr,
                 &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
 
-                vkCreateSemaphore(m_Device, &semaphoreInfo, nullptr,
+                vkCreateSemaphore(m_LogicalDevice.handle(), &semaphoreInfo, nullptr,
                     &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
 
-                vkCreateFence(m_Device, &fenceInfo, nullptr,
+                vkCreateFence(m_LogicalDevice.handle(), &fenceInfo, nullptr,
                     &m_InFlightFences[i]) != VK_SUCCESS)
             {
                 throw std::runtime_error("failed to create sync objects!");
@@ -959,7 +907,7 @@ private:
     void drawFrame()
     {
         vkWaitForFences(
-            m_Device,
+            m_LogicalDevice.handle(),
             1,
             &m_InFlightFences[m_CurrentFrame],
             VK_TRUE,
@@ -967,7 +915,7 @@ private:
 
         uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(
-            m_Device,
+            m_LogicalDevice.handle(),
             m_SwapChain,
             UINT64_MAX,
             m_ImageAvailableSemaphores[m_CurrentFrame],
@@ -985,7 +933,7 @@ private:
         }
 
         vkResetFences(
-            m_Device,
+            m_LogicalDevice.handle(),
             1,
             &m_InFlightFences[m_CurrentFrame]);
 
@@ -1022,7 +970,7 @@ private:
         submitInfo.pSignalSemaphores = signalSemaphores;
 
         if (vkQueueSubmit(
-            m_GraphicsQueue,
+            m_LogicalDevice.graphicsQueue(),
             1,
             &submitInfo,
             m_InFlightFences[m_CurrentFrame]) != VK_SUCCESS)
@@ -1044,7 +992,7 @@ private:
         presentInfo.pSwapchains = swapChains;
         presentInfo.pImageIndices = &imageIndex;
 
-        result = vkQueuePresentKHR(m_PresentQueue, &presentInfo);
+        result = vkQueuePresentKHR(m_LogicalDevice.presentQueue(), &presentInfo);
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized)
         {
@@ -1067,13 +1015,13 @@ private:
         bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-        if (vkCreateBuffer(m_Device, &bufferInfo, nullptr, &m_VertexBuffer) != VK_SUCCESS)
+        if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &m_VertexBuffer) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create vertex buffer!");
         }
 
         VkMemoryRequirements memRequirements;
-        vkGetBufferMemoryRequirements(m_Device, m_VertexBuffer, &memRequirements);
+        vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), m_VertexBuffer, &memRequirements);
 
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -1082,17 +1030,17 @@ private:
             memRequirements.memoryTypeBits,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-        if (vkAllocateMemory(m_Device, &allocInfo, nullptr, &m_VertexBufferMemory) != VK_SUCCESS)
+        if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &m_VertexBufferMemory) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to allocate vertex buffer memory!");
         }
 
         void* data;
-        vkMapMemory(m_Device, m_VertexBufferMemory, 0, bufferInfo.size, 0, &data);
+        vkMapMemory(m_LogicalDevice.handle(), m_VertexBufferMemory, 0, bufferInfo.size, 0, &data);
         memcpy(data, g_Vertices.data(), (size_t)bufferInfo.size);
-        vkUnmapMemory(m_Device, m_VertexBufferMemory);
+        vkUnmapMemory(m_LogicalDevice.handle(), m_VertexBufferMemory);
 
-        vkBindBufferMemory(m_Device, m_VertexBuffer, m_VertexBufferMemory, 0);
+        vkBindBufferMemory(m_LogicalDevice.handle(), m_VertexBuffer, m_VertexBufferMemory, 0);
     }
 
     void createUniformBuffers()
@@ -1111,13 +1059,13 @@ private:
             bufferInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
             bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-            if (vkCreateBuffer(m_Device, &bufferInfo, nullptr, &m_UniformBuffers[i]) != VK_SUCCESS)
+            if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &m_UniformBuffers[i]) != VK_SUCCESS)
             {
                 throw std::runtime_error("failed to create uniform buffer!");
             }
 
             VkMemoryRequirements memRequirements;
-            vkGetBufferMemoryRequirements(m_Device, m_UniformBuffers[i], &memRequirements);
+            vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), m_UniformBuffers[i], &memRequirements);
 
             VkMemoryAllocateInfo allocInfo{};
             allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -1126,15 +1074,15 @@ private:
                 memRequirements.memoryTypeBits,
                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-            if (vkAllocateMemory(m_Device, &allocInfo, nullptr, &m_UniformBuffersMemory[i]) != VK_SUCCESS)
+            if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &m_UniformBuffersMemory[i]) != VK_SUCCESS)
             {
                 throw std::runtime_error("failed to allocate uniform buffer memory!");
             }
 
-            vkBindBufferMemory(m_Device, m_UniformBuffers[i], m_UniformBuffersMemory[i], 0);
+            vkBindBufferMemory(m_LogicalDevice.handle(), m_UniformBuffers[i], m_UniformBuffersMemory[i], 0);
 
             vkMapMemory(
-                m_Device,
+                m_LogicalDevice.handle(),
                 m_UniformBuffersMemory[i],
                 0,
                 bufferSize,
@@ -1186,9 +1134,9 @@ private:
             stagingBufferMemory);
 
         void* data;
-        vkMapMemory(m_Device, stagingBufferMemory, 0, imageSize, 0, &data);
+        vkMapMemory(m_LogicalDevice.handle(), stagingBufferMemory, 0, imageSize, 0, &data);
         memcpy(data, pixels, static_cast<size_t>(imageSize));
-        vkUnmapMemory(m_Device, stagingBufferMemory);
+        vkUnmapMemory(m_LogicalDevice.handle(), stagingBufferMemory);
 
         stbi_image_free(pixels);
 
@@ -1218,8 +1166,8 @@ private:
             m_TextureWidth,
             m_TextureHeight);
 
-        vkDestroyBuffer(m_Device, stagingBuffer, nullptr);
-        vkFreeMemory(m_Device, stagingBufferMemory, nullptr);
+        vkDestroyBuffer(m_LogicalDevice.handle(), stagingBuffer, nullptr);
+        vkFreeMemory(m_LogicalDevice.handle(), stagingBufferMemory, nullptr);
 
         generateMipmaps(
             m_TextureImage,
@@ -1256,7 +1204,7 @@ private:
         samplerInfo.maxLod = static_cast<float>(m_MipLevels);
         samplerInfo.mipLodBias = 0.0f;
 
-        if (vkCreateSampler(m_Device, &samplerInfo, nullptr, &m_TextureSampler) != VK_SUCCESS)
+        if (vkCreateSampler(m_LogicalDevice.handle(), &samplerInfo, nullptr, &m_TextureSampler) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create texture sampler!");
         }
@@ -1277,7 +1225,7 @@ private:
         poolInfo.pPoolSizes = poolSizes.data();
         poolInfo.maxSets = MAX_FRAMES_IN_FLIGHT;
 
-        if (vkCreateDescriptorPool(m_Device, &poolInfo, nullptr, &m_DescriptorPool) != VK_SUCCESS)
+        if (vkCreateDescriptorPool(m_LogicalDevice.handle(), &poolInfo, nullptr, &m_DescriptorPool) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create descriptor pool!");
         }
@@ -1294,7 +1242,7 @@ private:
 
         m_DescriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
 
-        if (vkAllocateDescriptorSets(m_Device, &allocInfo, m_DescriptorSets.data()) != VK_SUCCESS)
+        if (vkAllocateDescriptorSets(m_LogicalDevice.handle(), &allocInfo, m_DescriptorSets.data()) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to allocate descriptor sets!");
         }
@@ -1330,7 +1278,7 @@ private:
             descriptorWrites[1].pImageInfo = &imageInfo;
 
             vkUpdateDescriptorSets(
-                m_Device,
+                m_LogicalDevice.handle(),
                 static_cast<uint32_t>(descriptorWrites.size()),
                 descriptorWrites.data(),
                 0,
@@ -1345,7 +1293,7 @@ private:
         createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
 
         VkShaderModule shaderModule{};
-        if (vkCreateShaderModule(m_Device, &createInfo, nullptr, &shaderModule) != VK_SUCCESS) {
+        if (vkCreateShaderModule(m_LogicalDevice.handle(), &createInfo, nullptr, &shaderModule) != VK_SUCCESS) {
             throw std::runtime_error("failed to create shader module!");
         }
 
@@ -1385,25 +1333,25 @@ private:
         bufferInfo.usage = usage;
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-        if (vkCreateBuffer(m_Device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS)
+        if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create buffer!");
         }
 
         VkMemoryRequirements memRequirements;
-        vkGetBufferMemoryRequirements(m_Device, buffer, &memRequirements);
+        vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), buffer, &memRequirements);
 
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         allocInfo.allocationSize = memRequirements.size;
         allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
 
-        if (vkAllocateMemory(m_Device, &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS)
+        if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to allocate buffer memory!");
         }
 
-        vkBindBufferMemory(m_Device, buffer, bufferMemory, 0);
+        vkBindBufferMemory(m_LogicalDevice.handle(), buffer, bufferMemory, 0);
     }
     VkCommandBuffer beginSingleTimeCommands()
     {
@@ -1414,7 +1362,7 @@ private:
         allocInfo.commandBufferCount = 1;
 
         VkCommandBuffer commandBuffer;
-        vkAllocateCommandBuffers(m_Device, &allocInfo, &commandBuffer);
+        vkAllocateCommandBuffers(m_LogicalDevice.handle(), &allocInfo, &commandBuffer);
 
         VkCommandBufferBeginInfo beginInfo{};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -1433,10 +1381,10 @@ private:
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers = &commandBuffer;
 
-        vkQueueSubmit(m_GraphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
-        vkQueueWaitIdle(m_GraphicsQueue);
+        vkQueueSubmit(m_LogicalDevice.graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
+        vkQueueWaitIdle(m_LogicalDevice.graphicsQueue());
 
-        vkFreeCommandBuffers(m_Device, m_CommandPool, 1, &commandBuffer);
+        vkFreeCommandBuffers(m_LogicalDevice.handle(), m_CommandPool, 1, &commandBuffer);
     }
     void createImage(
         uint32_t width,
@@ -1464,25 +1412,25 @@ private:
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-        if (vkCreateImage(m_Device, &imageInfo, nullptr, &image) != VK_SUCCESS)
+        if (vkCreateImage(m_LogicalDevice.handle(), &imageInfo, nullptr, &image) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create image!");
         }
 
         VkMemoryRequirements memRequirements;
-        vkGetImageMemoryRequirements(m_Device, image, &memRequirements);
+        vkGetImageMemoryRequirements(m_LogicalDevice.handle(), image, &memRequirements);
 
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         allocInfo.allocationSize = memRequirements.size;
         allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
 
-        if (vkAllocateMemory(m_Device, &allocInfo, nullptr, &imageMemory) != VK_SUCCESS)
+        if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &imageMemory) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to allocate image memory!");
         }
 
-        vkBindImageMemory(m_Device, image, imageMemory, 0);
+        vkBindImageMemory(m_LogicalDevice.handle(), image, imageMemory, 0);
     }
     void transitionImageLayout(
         VkImage image,

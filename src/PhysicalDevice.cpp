@@ -5,8 +5,8 @@
 #include <cstring>
 #include <stdexcept>
 #include <iostream>
+#include "VulkanGlobals.h"
 
-extern const std::vector<const char*> deviceExtensions;
 
 PhysicalDevice::PhysicalDevice()
     : m_Instance(VK_NULL_HANDLE),

@@ -4,11 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <iostream>
-
-// Validation layers
-static const std::vector<const char*> validationLayers = {
-    "VK_LAYER_KHRONOS_validation"
-};
+#include "VulkanGlobals.h"
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
