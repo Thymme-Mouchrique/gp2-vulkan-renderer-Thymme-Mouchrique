@@ -10,6 +10,8 @@
 class Pipeline
 {
 public:
+    static constexpr uint32_t MAX_TEXTURES = 128;
+
     Pipeline() = default;
 
     Pipeline(

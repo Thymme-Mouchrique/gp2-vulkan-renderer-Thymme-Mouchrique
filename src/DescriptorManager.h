@@ -2,6 +2,8 @@
 
 #include <vulkan/vulkan.h>
 #include <vector>
+#include <memory>
+#include <cstdint>
 
 #include "LogicalDevice.h"
 #include "Buffer.h"
@@ -10,13 +12,15 @@
 class DescriptorManager
 {
 public:
+    static constexpr uint32_t MAX_TEXTURES = 128;
+
     DescriptorManager() = default;
 
     DescriptorManager(
         LogicalDevice& logicalDevice,
         VkDescriptorSetLayout descriptorSetLayout,
         const std::vector<Buffer>& uniformBuffers,
-        Texture& texture,
+        const std::vector<Texture*>& textures,
         uint32_t maxFramesInFlight);
 
     ~DescriptorManager();
@@ -32,7 +36,7 @@ public:
     void recreate(
         VkDescriptorSetLayout descriptorSetLayout,
         const std::vector<Buffer>& uniformBuffers,
-        Texture& texture,
+        const std::vector<Texture*>& textures,
         uint32_t maxFramesInFlight);
 
 private:
@@ -42,7 +46,7 @@ private:
     void createDescriptorSets(
         VkDescriptorSetLayout descriptorSetLayout,
         const std::vector<Buffer>& uniformBuffers,
-        Texture& texture,
+        const std::vector<Texture*>& textures,
         uint32_t maxFramesInFlight);
 
 private:

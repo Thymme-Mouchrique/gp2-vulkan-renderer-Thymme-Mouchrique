@@ -13,7 +13,9 @@ public:
         m_Pitch = pitchRadians;
         m_Yaw = yawRadians;
     }
-
+    glm::vec3 position() const { return m_Position; }
+    float pitch() const { return m_Pitch; }
+    float yaw() const { return m_Yaw; }
     void setPerspective(float fovRadians, float aspectRatio, float nearPlane, float farPlane);
 
     glm::mat4 view() const;

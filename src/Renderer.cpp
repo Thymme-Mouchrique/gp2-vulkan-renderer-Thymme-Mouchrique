@@ -27,6 +27,7 @@ struct UniformBufferObject
 struct PushConstantData
 {
     float scale = 1.0f;
+    int textureIndex = 0;
 };
 
 const std::vector<Vertex> g_Vertices =
@@ -79,6 +80,8 @@ Renderer::Renderer(Window& window,
         "textures/texture.jpg"
     );
 
+    m_TextureRefs = { m_Texture.get() };
+
     m_Mesh = Mesh(
         m_PhysicalDevice,
         m_LogicalDevice,
@@ -101,7 +104,7 @@ Renderer::Renderer(Window& window,
         m_LogicalDevice,
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
-        *m_Texture,
+        m_TextureRefs,
         MAX_FRAMES_IN_FLIGHT
     );
 
@@ -141,6 +144,13 @@ void Renderer::drawFrame()
 
     VkCommandBuffer commandBuffer = m_CommandSystem.buffer(m_CurrentFrame);
     vkResetCommandBuffer(commandBuffer, 0);
+
+    float currentTime = static_cast<float>(glfwGetTime());
+    float deltaTime = currentTime - m_LastFrameTime;
+    m_LastFrameTime = currentTime;
+
+    updateMouseLook();
+    updateCamera(deltaTime);
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
     recordCommandBuffer(commandBuffer, imageIndex);
@@ -194,8 +204,6 @@ void Renderer::drawFrame()
         throw std::runtime_error("failed to present swap chain image");
     }
 
-   
-
     m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
@@ -239,11 +247,79 @@ void Renderer::recreateSwapChain()
     m_DescriptorManager.recreate(
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
-        *m_Texture,
+        m_TextureRefs,
         MAX_FRAMES_IN_FLIGHT
     );
 }
 
+// camera mov
+void Renderer::updateCamera(float deltaTime)
+{
+    const float speed = 2.5f;
+
+    glm::vec3 position = m_Camera.position();
+
+    float yaw = m_Camera.yaw();
+
+    glm::vec3 forward{
+        std::cos(yaw),
+        0.0f,
+        std::sin(yaw)
+    };
+
+    glm::vec3 right{
+        -forward.z,
+        0.0f,
+        forward.x
+    };
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_W) == GLFW_PRESS)
+        position += forward * speed * deltaTime;
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_S) == GLFW_PRESS)
+        position -= forward * speed * deltaTime;
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_D) == GLFW_PRESS)
+        position += right * speed * deltaTime;
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
+        position -= right * speed * deltaTime;
+
+    m_Camera.setPosition(position);
+}
+void Renderer::updateMouseLook()
+{
+    double mouseX, mouseY;
+    glfwGetCursorPos(m_Window.handle(), &mouseX, &mouseY);
+
+    if (m_FirstMouse)
+    {
+        m_LastMouseX = mouseX;
+        m_LastMouseY = mouseY;
+        m_FirstMouse = false;
+    }
+
+    float offsetX = static_cast<float>(mouseX - m_LastMouseX);
+    float offsetY = static_cast<float>(m_LastMouseY - mouseY);
+
+    m_LastMouseX = mouseX;
+    m_LastMouseY = mouseY;
+
+    const float sensitivity = 0.0025f;
+
+    float yaw = m_Camera.yaw();
+    float pitch = m_Camera.pitch();
+
+    yaw += offsetX * sensitivity;
+    pitch += offsetY * sensitivity;
+
+    const float limit = 1.55f;
+
+    if (pitch > limit) pitch = limit;
+    if (pitch < -limit) pitch = -limit;
+
+    m_Camera.setRotation(pitch, yaw);
+}
 // ------------------------------------------------------------
 // Cleanup
 // ------------------------------------------------------------
@@ -396,6 +472,8 @@ VkFormat Renderer::findDepthFormat()
 
 void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 {
+
+
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
@@ -438,7 +516,8 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         nullptr);
 
     PushConstantData pushData{};
-    pushData.scale = 1.0f + 0.25f * std::sin(static_cast<float>(glfwGetTime()));
+    pushData.scale = 1.0f;
+    pushData.textureIndex = 0;
 
     vkCmdPushConstants(
         commandBuffer,

@@ -31,6 +31,8 @@ public:
     void cleanup();
     void recreateSwapChain();
 
+    void updateCamera(float deltaTime);
+    void updateMouseLook();
 private:
     // --- Core creation ---
     void createFramebuffers();
@@ -85,11 +87,16 @@ private:
     DescriptorManager m_DescriptorManager;
 
     // Texture
+	std::vector<Texture*> m_TextureRefs;
     std::unique_ptr<Texture> m_Texture;
-
     // Depth
     std::unique_ptr<Image> m_DepthImage;
 
+    // cam
     Camera m_Camera;
+    float m_LastFrameTime = 0.0f;
 
+    bool m_FirstMouse = true;
+    double m_LastMouseX = 0.0;
+    double m_LastMouseY = 0.0;
 };

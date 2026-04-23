@@ -10,6 +10,7 @@ layout(binding = 0) uniform UniformBufferObject
 layout(push_constant) uniform PushConstants
 {
     float scale;
+    int textureIndex;
 } pushData;
 
 layout(location = 0) in vec2 inPosition;

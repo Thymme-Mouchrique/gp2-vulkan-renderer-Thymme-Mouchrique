@@ -8,12 +8,12 @@ DescriptorManager::DescriptorManager(
     LogicalDevice& logicalDevice,
     VkDescriptorSetLayout descriptorSetLayout,
     const std::vector<Buffer>& uniformBuffers,
-    Texture& texture,
+    const std::vector<Texture*>& textures,
     uint32_t maxFramesInFlight)
     : m_LogicalDevice(&logicalDevice)
 {
     createDescriptorPool(maxFramesInFlight);
-    createDescriptorSets(descriptorSetLayout, uniformBuffers, texture, maxFramesInFlight);
+    createDescriptorSets(descriptorSetLayout, uniformBuffers, textures, maxFramesInFlight);
 }
 
 DescriptorManager::~DescriptorManager()
@@ -62,13 +62,13 @@ void DescriptorManager::cleanup()
 void DescriptorManager::recreate(
     VkDescriptorSetLayout descriptorSetLayout,
     const std::vector<Buffer>& uniformBuffers,
-    Texture& texture,
+    const std::vector<Texture*>& textures,
     uint32_t maxFramesInFlight)
 {
     cleanup();
 
     createDescriptorPool(maxFramesInFlight);
-    createDescriptorSets(descriptorSetLayout, uniformBuffers, texture, maxFramesInFlight);
+    createDescriptorSets(descriptorSetLayout, uniformBuffers, textures, maxFramesInFlight);
 }
 
 void DescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
@@ -79,7 +79,7 @@ void DescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
     poolSizes[0].descriptorCount = maxFramesInFlight;
 
     poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    poolSizes[1].descriptorCount = maxFramesInFlight;
+    poolSizes[1].descriptorCount = maxFramesInFlight * MAX_TEXTURES;
 
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -96,9 +96,19 @@ void DescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
 void DescriptorManager::createDescriptorSets(
     VkDescriptorSetLayout descriptorSetLayout,
     const std::vector<Buffer>& uniformBuffers,
-    Texture& texture,
+    const std::vector<Texture*>& textures,
     uint32_t maxFramesInFlight)
 {
+    if (textures.empty())
+    {
+        throw std::runtime_error("DescriptorManager needs at least one texture");
+    }
+
+    if (textures.size() > MAX_TEXTURES)
+    {
+        throw std::runtime_error("too many textures for descriptor array");
+    }
+
     std::vector<VkDescriptorSetLayout> layouts(maxFramesInFlight, descriptorSetLayout);
 
     VkDescriptorSetAllocateInfo allocInfo{};
@@ -114,17 +124,23 @@ void DescriptorManager::createDescriptorSets(
         throw std::runtime_error("failed to allocate descriptor sets");
     }
 
+    std::vector<VkDescriptorImageInfo> imageInfos(MAX_TEXTURES);
+
+    for (uint32_t textureIndex = 0; textureIndex < MAX_TEXTURES; textureIndex++)
+    {
+        Texture* texture = textures[textureIndex < textures.size() ? textureIndex : 0];
+
+        imageInfos[textureIndex].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        imageInfos[textureIndex].imageView = texture->imageView();
+        imageInfos[textureIndex].sampler = texture->sampler();
+    }
+
     for (uint32_t i = 0; i < maxFramesInFlight; i++)
     {
         VkDescriptorBufferInfo bufferInfo{};
         bufferInfo.buffer = uniformBuffers[i].handle();
         bufferInfo.offset = 0;
         bufferInfo.range = uniformBuffers[i].size();
-
-        VkDescriptorImageInfo imageInfo{};
-        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        imageInfo.imageView = texture.imageView();
-        imageInfo.sampler = texture.sampler();
 
         std::array<VkWriteDescriptorSet, 2> descriptorWrites{};
 
@@ -141,8 +157,8 @@ void DescriptorManager::createDescriptorSets(
         descriptorWrites[1].dstBinding = 1;
         descriptorWrites[1].dstArrayElement = 0;
         descriptorWrites[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        descriptorWrites[1].descriptorCount = 1;
-        descriptorWrites[1].pImageInfo = &imageInfo;
+        descriptorWrites[1].descriptorCount = MAX_TEXTURES;
+        descriptorWrites[1].pImageInfo = imageInfos.data();
 
         vkUpdateDescriptorSets(
             m_LogicalDevice->handle(),
