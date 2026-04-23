@@ -102,6 +102,11 @@ struct UniformBufferObject
     float padding[3] = {};
 };
 
+struct PushConstantData
+{
+    float scale = 1.0f;
+};
+
 const std::vector<Vertex> g_Vertices =
 {
     { { 0.0f, -0.5f }, { 1.0f, 0.0f, 0.0f } },
@@ -738,12 +743,17 @@ private:
         colorBlending.blendConstants[2] = 0.0f;
         colorBlending.blendConstants[3] = 0.0f;
 
+        VkPushConstantRange pushConstantRange{};
+        pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+        pushConstantRange.offset = 0;
+        pushConstantRange.size = sizeof(PushConstantData);
+
         VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
         pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
         pipelineLayoutInfo.setLayoutCount = 1;
         pipelineLayoutInfo.pSetLayouts = &m_DescriptorSetLayout;
-        pipelineLayoutInfo.pushConstantRangeCount = 0;
-        pipelineLayoutInfo.pPushConstantRanges = nullptr;
+        pipelineLayoutInfo.pushConstantRangeCount = 1;
+        pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
 
         if (vkCreatePipelineLayout(m_Device, &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS)
         {
@@ -914,6 +924,17 @@ private:
             &m_DescriptorSets[m_CurrentFrame],
             0,
             nullptr);
+
+        PushConstantData pushData{};
+        pushData.scale = 1.0f + 0.25f * sin(glfwGetTime());
+
+        vkCmdPushConstants(
+            commandBuffer,
+            m_PipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT,
+            0,
+            sizeof(PushConstantData),
+            &pushData);
 
         vkCmdDraw(commandBuffer, static_cast<uint32_t>(g_Vertices.size()), 1, 0, 0);
 
