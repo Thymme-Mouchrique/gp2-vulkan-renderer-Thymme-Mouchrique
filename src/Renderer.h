@@ -9,6 +9,7 @@
 #include "PhysicalDevice.h"
 #include "LogicalDevice.h"
 #include "SwapChain.h"
+#include "Texture.h"
 
 class Renderer
 {
@@ -37,9 +38,6 @@ private:
     void createDescriptorSets();
     void createVertexBuffer();
     void createUniformBuffers();
-    void createTextureImage();
-    void createTextureImageView();
-    void createTextureSampler();
 
     // --- Helpers moved from main ---
     uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
@@ -151,16 +149,8 @@ private:
     std::vector<VkDescriptorSet> m_DescriptorSets;
 
     // Texture
-    VkImage m_TextureImage{};
-    VkDeviceMemory m_TextureImageMemory{};
-    VkImageView m_TextureImageView{};
-    VkSampler m_TextureSampler{};
-    uint32_t m_TextureWidth = 0;
-    uint32_t m_TextureHeight = 0;
-    uint32_t m_MipLevels = 1;
+    std::unique_ptr<Texture> m_Texture;
 
     // Depth
-    VkImage m_DepthImage{};
-    VkDeviceMemory m_DepthImageMemory{};
-    VkImageView m_DepthImageView{};
+    std::unique_ptr<Image> m_DepthImage;
 };

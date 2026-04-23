@@ -1,0 +1,59 @@
+#pragma once
+
+#include <vulkan/vulkan.h>
+#include <string>
+
+#include "PhysicalDevice.h"
+#include "LogicalDevice.h"
+#include "Image.h"
+
+class Texture
+{
+public:
+    Texture() = default;
+
+    Texture(
+        PhysicalDevice& physicalDevice,
+        LogicalDevice& logicalDevice,
+        VkCommandPool commandPool,
+        const std::string& filename);
+
+    ~Texture();
+
+    Texture(const Texture&) = delete;
+    Texture& operator=(const Texture&) = delete;
+
+    Texture(Texture&& other) noexcept;
+    Texture& operator=(Texture&& other) noexcept;
+
+    VkImageView imageView() const { return m_Image.view(); }
+    VkSampler sampler() const { return m_Sampler; }
+
+private:
+    void cleanup();
+
+    void createTextureImage(const std::string& filename);
+    void createTextureSampler();
+
+    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
+
+    void createBuffer(
+        VkDeviceSize size,
+        VkBufferUsageFlags usage,
+        VkMemoryPropertyFlags properties,
+        VkBuffer& buffer,
+        VkDeviceMemory& bufferMemory);
+
+private:
+    PhysicalDevice* m_PhysicalDevice = nullptr;
+    LogicalDevice* m_LogicalDevice = nullptr;
+    VkCommandPool m_CommandPool = VK_NULL_HANDLE;
+
+    Image m_Image{};
+
+    VkSampler m_Sampler = VK_NULL_HANDLE;
+
+    uint32_t m_Width = 0;
+    uint32_t m_Height = 0;
+    uint32_t m_MipLevels = 1;
+};
