@@ -13,6 +13,7 @@
 #include "Buffer.h"
 #include "Pipeline.h"
 #include "DescriptorManager.h"
+#include "SyncObjects.h"
 
 class Renderer
 {
@@ -33,64 +34,17 @@ private:
     void createDepthResources();
     void createCommandPool();
     void createCommandBuffers();
-    void createSyncObjects();
     void createVertexBuffer();
     void createUniformBuffers();
 
-    // --- Helpers moved from main ---
-    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
-    void createBuffer(VkDeviceSize size,
-        VkBufferUsageFlags usage,
-        VkMemoryPropertyFlags properties,
-        VkBuffer& buffer,
-        VkDeviceMemory& bufferMemory);
-
     VkCommandBuffer beginSingleTimeCommands();
     void endSingleTimeCommands(VkCommandBuffer commandBuffer);
-
-    void createImage(uint32_t width,
-        uint32_t height,
-        VkFormat format,
-        VkImageTiling tiling,
-        VkImageUsageFlags usage,
-        VkMemoryPropertyFlags properties,
-        VkImage& image,
-        VkDeviceMemory& imageMemory,
-        uint32_t mipLevels);
-
-    VkImageView createImageView(VkImage image,
-        VkFormat format,
-        VkImageAspectFlags aspectFlags,
-        uint32_t mipLevels);
-
-    void transitionImageLayout(VkImage image,
-        VkFormat format,
-        VkImageLayout oldLayout,
-        VkImageLayout newLayout,
-        uint32_t mipLevels);
-
-    void generateMipmaps(VkImage image,
-        VkFormat imageFormat,
-        int32_t texWidth,
-        int32_t texHeight,
-        uint32_t mipLevels);
-
-    void copyBufferToImage(VkBuffer buffer,
-        VkImage image,
-        uint32_t width,
-        uint32_t height);
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
         VkFormatFeatureFlags features);
 
-    bool hasStencilComponent(VkFormat format);
     VkFormat findDepthFormat();
-
-    // --- Swapchain helpers ---
-    VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
-    VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
-    VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
 
     // --- Command recording ---
     void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
@@ -121,9 +75,9 @@ private:
     std::vector<VkCommandBuffer> m_CommandBuffers;
 
     // Sync
-    std::vector<VkSemaphore> m_ImageAvailableSemaphores;
-    std::vector<VkSemaphore> m_RenderFinishedSemaphores;
-    std::vector<VkFence> m_InFlightFences;
+    SyncObjects m_SyncObjects;
+
+    // idk what to call this
     size_t m_CurrentFrame = 0;
     const int MAX_FRAMES_IN_FLIGHT = 2;
 

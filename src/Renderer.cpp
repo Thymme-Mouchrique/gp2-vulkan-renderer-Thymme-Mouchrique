@@ -115,7 +115,7 @@ Renderer::Renderer(Window& window,
     );
 
     createCommandBuffers();
-    createSyncObjects();
+    m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT);
 }
 
 // ------------------------------------------------------------
@@ -123,16 +123,16 @@ Renderer::Renderer(Window& window,
 // ------------------------------------------------------------
 void Renderer::drawFrame()
 {
-    vkWaitForFences(m_LogicalDevice.handle(), 1,
-        &m_InFlightFences[m_CurrentFrame],
-        VK_TRUE, UINT64_MAX);
+    VkFence inFlightFence = m_SyncObjects.inFlightFence(m_CurrentFrame);
+
+    vkWaitForFences(m_LogicalDevice.handle(), 1, &inFlightFence, VK_TRUE, UINT64_MAX);
 
     uint32_t imageIndex = 0;
     VkResult result = vkAcquireNextImageKHR(
         m_LogicalDevice.handle(),
         m_SwapChain.handle(),
         UINT64_MAX,
-        m_ImageAvailableSemaphores[m_CurrentFrame],
+        m_SyncObjects.imageAvailable(m_CurrentFrame),
         VK_NULL_HANDLE,
         &imageIndex);
 
@@ -147,7 +147,7 @@ void Renderer::drawFrame()
     }
 
     vkResetFences(m_LogicalDevice.handle(), 1,
-        &m_InFlightFences[m_CurrentFrame]);
+        &inFlightFence);
 
     vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
 
@@ -155,13 +155,13 @@ void Renderer::drawFrame()
     recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex);
 
     VkSemaphore waitSemaphores[] = {
-        m_ImageAvailableSemaphores[m_CurrentFrame]
+        m_SyncObjects.imageAvailable(m_CurrentFrame)
     };
     VkPipelineStageFlags waitStages[] = {
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
     };
     VkSemaphore signalSemaphores[] = {
-        m_RenderFinishedSemaphores[m_CurrentFrame]
+        m_SyncObjects.renderFinished(m_CurrentFrame)
     };
 
     VkSubmitInfo submitInfo{};
@@ -176,7 +176,7 @@ void Renderer::drawFrame()
 
     if (vkQueueSubmit(m_LogicalDevice.graphicsQueue(),
         1, &submitInfo,
-        m_InFlightFences[m_CurrentFrame]) != VK_SUCCESS)
+        inFlightFence) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to submit draw command buffer");
     }
@@ -259,20 +259,7 @@ void Renderer::cleanup()
     m_UniformBuffers.clear();
     m_VertexBuffer = Buffer{};
     
-    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
-    {
-        if (m_ImageAvailableSemaphores.size() > i && m_ImageAvailableSemaphores[i] != VK_NULL_HANDLE)
-            vkDestroySemaphore(m_LogicalDevice.handle(),
-                m_ImageAvailableSemaphores[i], nullptr);
-
-        if (m_RenderFinishedSemaphores.size() > i && m_RenderFinishedSemaphores[i] != VK_NULL_HANDLE)
-            vkDestroySemaphore(m_LogicalDevice.handle(),
-                m_RenderFinishedSemaphores[i], nullptr);
-
-        if (m_InFlightFences.size() > i && m_InFlightFences[i] != VK_NULL_HANDLE)
-            vkDestroyFence(m_LogicalDevice.handle(),
-                m_InFlightFences[i], nullptr);
-    }
+    m_SyncObjects = SyncObjects{};
 
     if (m_CommandPool != VK_NULL_HANDLE)
         vkDestroyCommandPool(m_LogicalDevice.handle(), m_CommandPool, nullptr);
@@ -378,30 +365,6 @@ void Renderer::createCommandBuffers()
     }
 }
 
-void Renderer::createSyncObjects()
-{
-    m_ImageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-    m_RenderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-    m_InFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-
-    VkSemaphoreCreateInfo semaphoreInfo{};
-    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-    VkFenceCreateInfo fenceInfo{};
-    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-
-    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
-    {
-        if (vkCreateSemaphore(m_LogicalDevice.handle(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
-            vkCreateSemaphore(m_LogicalDevice.handle(), &semaphoreInfo, nullptr, &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
-            vkCreateFence(m_LogicalDevice.handle(), &fenceInfo, nullptr, &m_InFlightFences[i]) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create sync objects!");
-        }
-    }
-}
-
 void Renderer::createVertexBuffer()
 {
     VkDeviceSize bufferSize = sizeof(g_Vertices[0]) * g_Vertices.size();
@@ -435,53 +398,6 @@ void Renderer::createUniformBuffers()
         buffer.map();
         m_UniformBuffers.push_back(std::move(buffer));
     }
-}
-
-uint32_t Renderer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
-{
-    VkPhysicalDeviceMemoryProperties memProperties;
-    vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice.handle(), &memProperties);
-
-    for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
-    {
-        if ((typeFilter & (1 << i)) &&
-            (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-        {
-            return i;
-        }
-    }
-
-    throw std::runtime_error("failed to find suitable memory type!");
-}
-
-void Renderer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties,
-    VkBuffer& buffer, VkDeviceMemory& bufferMemory)
-{
-    VkBufferCreateInfo bufferInfo{};
-    bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    bufferInfo.size = size;
-    bufferInfo.usage = usage;
-    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-
-    if (vkCreateBuffer(m_LogicalDevice.handle(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create buffer!");
-    }
-
-    VkMemoryRequirements memRequirements;
-    vkGetBufferMemoryRequirements(m_LogicalDevice.handle(), buffer, &memRequirements);
-
-    VkMemoryAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocInfo.allocationSize = memRequirements.size;
-    allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
-
-    if (vkAllocateMemory(m_LogicalDevice.handle(), &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to allocate buffer memory!");
-    }
-
-    vkBindBufferMemory(m_LogicalDevice.handle(), buffer, bufferMemory, 0);
 }
 
 VkCommandBuffer Renderer::beginSingleTimeCommands()
@@ -545,12 +461,6 @@ VkFormat Renderer::findSupportedFormat(const std::vector<VkFormat>& candidates,
     throw std::runtime_error("failed to find supported format!");
 }
 
-bool Renderer::hasStencilComponent(VkFormat format)
-{
-    return format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
-        format == VK_FORMAT_D24_UNORM_S8_UINT;
-}
-
 VkFormat Renderer::findDepthFormat()
 {
     return findSupportedFormat(
@@ -561,62 +471,6 @@ VkFormat Renderer::findDepthFormat()
         },
         VK_IMAGE_TILING_OPTIMAL,
         VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
-}
-
-VkSurfaceFormatKHR Renderer::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
-{
-    for (const auto& availableFormat : availableFormats)
-    {
-        if (availableFormat.format == VK_FORMAT_B8G8R8A8_SRGB &&
-            availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-        {
-            return availableFormat;
-        }
-    }
-
-    return availableFormats[0];
-}
-
-VkPresentModeKHR Renderer::chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
-{
-    for (const auto& availablePresentMode : availablePresentModes)
-    {
-        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
-        {
-            return availablePresentMode;
-        }
-    }
-
-    return VK_PRESENT_MODE_FIFO_KHR;
-}
-
-VkExtent2D Renderer::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
-{
-    if (capabilities.currentExtent.width != UINT32_MAX)
-    {
-        return capabilities.currentExtent;
-    }
-
-    int width = 0;
-    int height = 0;
-    glfwGetFramebufferSize(m_Window.handle(), &width, &height);
-
-    VkExtent2D actualExtent = {
-        static_cast<uint32_t>(width),
-        static_cast<uint32_t>(height)
-    };
-
-    actualExtent.width = std::clamp(
-        actualExtent.width,
-        capabilities.minImageExtent.width,
-        capabilities.maxImageExtent.width);
-
-    actualExtent.height = std::clamp(
-        actualExtent.height,
-        capabilities.minImageExtent.height,
-        capabilities.maxImageExtent.height);
-
-    return actualExtent;
 }
 
 void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
