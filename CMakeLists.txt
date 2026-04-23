@@ -46,4 +46,10 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_SOURCE_DIR}/shaders/frag.spv
             $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv
+
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            $<TARGET_FILE_DIR:${PROJECT_NAME}>/textures
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/textures/texture.jpg
+            $<TARGET_FILE_DIR:${PROJECT_NAME}>/textures/texture.jpg
 )
