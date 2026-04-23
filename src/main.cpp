@@ -23,6 +23,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+#include "Window.h"
+
+
 const uint32_t g_WIDTH = 800;
 const uint32_t g_HEIGHT = 600;
 
@@ -129,7 +132,6 @@ class HelloTriangleApplication {
 public:
     void run()
     {
-        initWindow();
         initVulkan();
         mainLoop();
         cleanup();
@@ -152,7 +154,7 @@ private:
         std::vector<VkPresentModeKHR> presentModes;
     };
 
-    GLFWwindow* m_Window{};
+    Window m_Window{ g_WIDTH, g_HEIGHT, "Vulkan" };
 
     VkInstance m_Instance{};
     VkDebugUtilsMessengerEXT m_DebugMessenger{};
@@ -214,26 +216,6 @@ private:
     uint32_t m_TextureHeight = 0;
     uint32_t m_MipLevels = 1;
 private:
-    void initWindow()
-    {
-        glfwInit();
-
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-
-        m_Window = glfwCreateWindow(g_WIDTH, g_HEIGHT, "Vulkan", nullptr, nullptr);
-        if (!m_Window) {
-            throw std::runtime_error("failed to create GLFW window!");
-        }
-
-        glfwSetWindowUserPointer(m_Window, this);
-        glfwSetFramebufferSizeCallback(m_Window, framebufferResizeCallback);
-    }
-    static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
-    {
-        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
-        app->m_FramebufferResized = true;
-    }
     void initVulkan()
     {
         createInstance();
@@ -268,9 +250,8 @@ private:
 
     void mainLoop()
     {
-        while (!glfwWindowShouldClose(m_Window))
-        {
-            glfwPollEvents();
+        while (!m_Window.shouldClose()) {
+            m_Window.pollEvents();
             drawFrame();
         }
 
@@ -327,14 +308,6 @@ private:
             vkDestroyInstance(m_Instance, nullptr);
             m_Instance = VK_NULL_HANDLE;
         }
-
-        if (m_Window)
-        {
-            glfwDestroyWindow(m_Window);
-            m_Window = nullptr;
-        }
-
-        glfwTerminate();
     }
     void cleanupSwapChain()
     {
@@ -404,11 +377,11 @@ private:
     {
         int width = 0;
         int height = 0;
-        glfwGetFramebufferSize(m_Window, &width, &height);
+        glfwGetFramebufferSize(m_Window.handle(), &width, &height);
 
         while (width == 0 || height == 0)
         {
-            glfwGetFramebufferSize(m_Window, &width, &height);
+            glfwGetFramebufferSize(m_Window.handle(), &width, &height);
             glfwWaitEvents();
         }
 
@@ -513,7 +486,7 @@ private:
 
     void createSurface()
     {
-        if (glfwCreateWindowSurface(m_Instance, m_Window, nullptr, &m_Surface) != VK_SUCCESS) {
+        if (glfwCreateWindowSurface(m_Instance, m_Window.handle(), nullptr, &m_Surface) != VK_SUCCESS) {
             throw std::runtime_error("failed to create window surface!");
         }
     }
@@ -2076,7 +2049,7 @@ private:
 
         int width = 0;
         int height = 0;
-        glfwGetFramebufferSize(m_Window, &width, &height);
+        glfwGetFramebufferSize(m_Window.handle(), &width, &height);
 
         VkExtent2D actualExtent = {
             static_cast<uint32_t>(width),
