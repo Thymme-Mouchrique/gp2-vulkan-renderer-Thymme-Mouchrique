@@ -21,8 +21,6 @@ PhysicalDevice::PhysicalDevice(VkInstance instance, VkSurfaceKHR surface)
     pick(instance, surface);
 }
 
-
-
 void PhysicalDevice::pick(VkInstance instance, VkSurfaceKHR surface)
 {
     uint32_t deviceCount = 0;

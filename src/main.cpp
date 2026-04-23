@@ -28,6 +28,7 @@
 #include "PhysicalDevice.h"
 #include "LogicalDevice.h"
 #include "VulkanGlobals.h"
+#include "SwapChain.h"
 
 const uint32_t g_WIDTH = 800;
 const uint32_t g_HEIGHT = 600;
@@ -111,12 +112,7 @@ private:
     VkSurfaceKHR m_Surface{};
     PhysicalDevice m_PhysicalDevice{};
     LogicalDevice m_LogicalDevice{};
-
-    VkSwapchainKHR m_SwapChain{};
-    std::vector<VkImage> m_SwapChainImages;
-    VkFormat m_SwapChainImageFormat{};
-    VkExtent2D m_SwapChainExtent{};
-    std::vector<VkImageView> m_SwapChainImageViews;
+	SwapChain m_SwapChain{};
 
     VkRenderPass m_RenderPass{};
     VkPipelineLayout m_PipelineLayout{};
@@ -174,8 +170,14 @@ private:
             enableValidationLayers
         );
 
-        createSwapChain();
-        createImageViews();
+        m_SwapChain = SwapChain(
+            m_PhysicalDevice,
+            m_LogicalDevice,
+            m_Surface,
+            g_WIDTH,
+            g_HEIGHT
+        );
+
         createRenderPass();
         createDescriptorSetLayout();
         createGraphicsPipeline();
@@ -183,7 +185,6 @@ private:
         createCommandPool();
         createDepthResources();
         createFramebuffers();
-
 
         createTextureImage();
         createTextureImageView();
@@ -198,6 +199,7 @@ private:
         createCommandBuffers();
         createSyncObjects();
     }
+
 
     void mainLoop()
     {
@@ -235,8 +237,6 @@ private:
                 if (m_UniformBuffersMemory[i] != VK_NULL_HANDLE)
                     vkFreeMemory(m_LogicalDevice.handle(), m_UniformBuffersMemory[i], nullptr);
             }
-
-            cleanupSwapChain();
         }
 
         if (m_Surface != VK_NULL_HANDLE)
@@ -245,74 +245,10 @@ private:
             m_Surface = VK_NULL_HANDLE;
         }
     }
-    void cleanupSwapChain()
-    {
-        for (auto framebuffer : m_SwapChainFramebuffers)
-        {
-            if (framebuffer != VK_NULL_HANDLE)
-            {
-                vkDestroyFramebuffer(m_LogicalDevice.handle(), framebuffer, nullptr);
-            }
-        }
-        m_SwapChainFramebuffers.clear();
-
-        if (m_DepthImageView != VK_NULL_HANDLE)
-        {
-            vkDestroyImageView(m_LogicalDevice.handle(), m_DepthImageView, nullptr);
-            m_DepthImageView = VK_NULL_HANDLE;
-        }
-
-        if (m_DepthImage != VK_NULL_HANDLE)
-        {
-            vkDestroyImage(m_LogicalDevice.handle(), m_DepthImage, nullptr);
-            m_DepthImage = VK_NULL_HANDLE;
-        }
-
-        if (m_DepthImageMemory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(m_LogicalDevice.handle(), m_DepthImageMemory, nullptr);
-            m_DepthImageMemory = VK_NULL_HANDLE;
-        }
-
-        if (m_GraphicsPipeline != VK_NULL_HANDLE)
-        {
-            vkDestroyPipeline(m_LogicalDevice.handle(), m_GraphicsPipeline, nullptr);
-            m_GraphicsPipeline = VK_NULL_HANDLE;
-        }
-
-        if (m_PipelineLayout != VK_NULL_HANDLE)
-        {
-            vkDestroyPipelineLayout(m_LogicalDevice.handle(), m_PipelineLayout, nullptr);
-            m_PipelineLayout = VK_NULL_HANDLE;
-        }
-
-        if (m_RenderPass != VK_NULL_HANDLE)
-        {
-            vkDestroyRenderPass(m_LogicalDevice.handle(), m_RenderPass, nullptr);
-            m_RenderPass = VK_NULL_HANDLE;
-        }
-
-        for (auto imageView : m_SwapChainImageViews)
-        {
-            if (imageView != VK_NULL_HANDLE)
-            {
-                vkDestroyImageView(m_LogicalDevice.handle(), imageView, nullptr);
-            }
-        }
-        m_SwapChainImageViews.clear();
-
-        if (m_SwapChain != VK_NULL_HANDLE)
-        {
-            vkDestroySwapchainKHR(m_LogicalDevice.handle(), m_SwapChain, nullptr);
-            m_SwapChain = VK_NULL_HANDLE;
-        }
-
-        m_SwapChainImages.clear();
-    }
+   
     void recreateSwapChain()
     {
-        int width = 0;
-        int height = 0;
+        int width = 0, height = 0;
         glfwGetFramebufferSize(m_Window.handle(), &width, &height);
 
         while (width == 0 || height == 0)
@@ -323,15 +259,17 @@ private:
 
         vkDeviceWaitIdle(m_LogicalDevice.handle());
 
-        cleanupSwapChain();
+        m_SwapChain.recreate(width, height);
 
-        createSwapChain();
-        createImageViews();
         createRenderPass();
         createGraphicsPipeline();
         createDepthResources();
         createFramebuffers();
+
+        createDescriptorPool();
+        createDescriptorSets();
     }
+
     static std::vector<char> readFile(const std::string& filename)
     {
         std::ifstream file(filename, std::ios::ate | std::ios::binary);
@@ -357,80 +295,7 @@ private:
         }
     }
 
-    void createSwapChain()
-    {
-        auto swapChainSupport = m_PhysicalDevice.querySwapChainSupport();
-
-        VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
-        VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
-        VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
-
-        uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
-        if (swapChainSupport.capabilities.maxImageCount > 0 &&
-            imageCount > swapChainSupport.capabilities.maxImageCount) {
-            imageCount = swapChainSupport.capabilities.maxImageCount;
-        }
-
-        VkSwapchainCreateInfoKHR createInfo{};
-        createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-        createInfo.surface = m_Surface;
-        createInfo.minImageCount = imageCount;
-        createInfo.imageFormat = surfaceFormat.format;
-        createInfo.imageColorSpace = surfaceFormat.colorSpace;
-        createInfo.imageExtent = extent;
-        createInfo.imageArrayLayers = 1;
-        createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-
-        QueueFamilyIndices indices = m_PhysicalDevice.queueFamilies();
-
-        uint32_t queueFamilyIndices[] = {
-            indices.graphicsFamily.value(),
-            indices.presentFamily.value()
-        };
-
-        if (indices.graphicsFamily != indices.presentFamily) {
-            createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
-            createInfo.queueFamilyIndexCount = 2;
-            createInfo.pQueueFamilyIndices = queueFamilyIndices;
-        }
-        else {
-            createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-            createInfo.queueFamilyIndexCount = 0;
-            createInfo.pQueueFamilyIndices = nullptr;
-        }
-
-        createInfo.preTransform = swapChainSupport.capabilities.currentTransform;
-        createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-        createInfo.presentMode = presentMode;
-        createInfo.clipped = VK_TRUE;
-        createInfo.oldSwapchain = VK_NULL_HANDLE;
-
-        std::cout << "Surface = " << m_Surface << std::endl;
-
-        if (vkCreateSwapchainKHR(m_LogicalDevice.handle(), &createInfo, nullptr, &m_SwapChain) != VK_SUCCESS) {
-            throw std::runtime_error("failed to create swap chain!");
-        }
-
-        vkGetSwapchainImagesKHR(m_LogicalDevice.handle(), m_SwapChain, &imageCount, nullptr);
-        m_SwapChainImages.resize(imageCount);
-        vkGetSwapchainImagesKHR(m_LogicalDevice.handle(), m_SwapChain, &imageCount, m_SwapChainImages.data());
-
-        m_SwapChainImageFormat = surfaceFormat.format;
-        m_SwapChainExtent = extent;
-    }
-    void createImageViews()
-    {
-        m_SwapChainImageViews.resize(m_SwapChainImages.size());
-
-        for (size_t i = 0; i < m_SwapChainImages.size(); i++)
-        {
-            m_SwapChainImageViews[i] = createImageView(
-                m_SwapChainImages[i],
-                m_SwapChainImageFormat,
-                VK_IMAGE_ASPECT_COLOR_BIT,
-                1);
-        }
-    }
+ 
     VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, uint32_t mipLevels)
     {
         VkImageViewCreateInfo viewInfo{};
@@ -452,42 +317,11 @@ private:
 
         return imageView;
     }
-    VkImageView createImageView(VkImage image, VkFormat format)
-    {
-        VkImageAspectFlags aspectFlags = VK_IMAGE_ASPECT_COLOR_BIT;
-
-        if (format == VK_FORMAT_D32_SFLOAT ||
-            format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
-            format == VK_FORMAT_D24_UNORM_S8_UINT)
-        {
-            aspectFlags = VK_IMAGE_ASPECT_DEPTH_BIT;
-        }
-
-        VkImageViewCreateInfo viewInfo{};
-        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-        viewInfo.image = image;
-        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        viewInfo.format = format;
-        viewInfo.subresourceRange.aspectMask = aspectFlags;
-        viewInfo.subresourceRange.baseMipLevel = 0;
-        viewInfo.subresourceRange.levelCount = 1;
-        viewInfo.subresourceRange.baseArrayLayer = 0;
-        viewInfo.subresourceRange.layerCount = 1;
-
-        VkImageView imageView;
-
-        if (vkCreateImageView(m_LogicalDevice.handle(), &viewInfo, nullptr, &imageView) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create image view!");
-        }
-
-        return imageView;
-    }
 
     void createRenderPass()
     {
         VkAttachmentDescription colorAttachment{};
-        colorAttachment.format = m_SwapChainImageFormat;
+        colorAttachment.format = m_SwapChain.imageFormat();
         colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
         colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -612,14 +446,14 @@ private:
         VkViewport viewport{};
         viewport.x = 0.0f;
         viewport.y = 0.0f;
-        viewport.width = static_cast<float>(m_SwapChainExtent.width);
-        viewport.height = static_cast<float>(m_SwapChainExtent.height);
+        viewport.width = static_cast<float>(m_SwapChain.extent().width);
+        viewport.height = static_cast<float>(m_SwapChain.extent().height);
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor{};
         scissor.offset = { 0, 0 };
-        scissor.extent = m_SwapChainExtent;
+        scissor.extent = m_SwapChain.extent();
 
         VkPipelineViewportStateCreateInfo viewportState{};
         viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -717,13 +551,13 @@ private:
     }
     void createFramebuffers()
     {
-        m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
+        m_SwapChainFramebuffers.resize(m_SwapChain.imageViews().size());
 
-        for (size_t i = 0; i < m_SwapChainImageViews.size(); i++)
+        for (size_t i = 0; i < m_SwapChain.imageViews().size(); i++)
         {
             std::array<VkImageView, 2> attachments =
             {
-                m_SwapChainImageViews[i],
+                m_SwapChain.imageViews()[i],
                 m_DepthImageView
             };
 
@@ -732,8 +566,8 @@ private:
             framebufferInfo.renderPass = m_RenderPass;
             framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
             framebufferInfo.pAttachments = attachments.data();
-            framebufferInfo.width = m_SwapChainExtent.width;
-            framebufferInfo.height = m_SwapChainExtent.height;
+            framebufferInfo.width = m_SwapChain.extent().width;
+            framebufferInfo.height = m_SwapChain.extent().height;
             framebufferInfo.layers = 1;
 
             if (vkCreateFramebuffer(m_LogicalDevice.handle(), &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS)
@@ -826,7 +660,7 @@ private:
         renderPassInfo.renderPass = m_RenderPass;
         renderPassInfo.framebuffer = m_SwapChainFramebuffers[imageIndex];
         renderPassInfo.renderArea.offset = { 0, 0 };
-        renderPassInfo.renderArea.extent = m_SwapChainExtent;
+        renderPassInfo.renderArea.extent = m_SwapChain.extent();
 
         std::array<VkClearValue, 2> clearValues{};
 
@@ -916,7 +750,7 @@ private:
         uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(
             m_LogicalDevice.handle(),
-            m_SwapChain,
+            m_SwapChain.handle(),
             UINT64_MAX,
             m_ImageAvailableSemaphores[m_CurrentFrame],
             VK_NULL_HANDLE,
@@ -985,7 +819,7 @@ private:
 
         VkSwapchainKHR swapChains[] =
         {
-            m_SwapChain
+            m_SwapChain.handle()
         };
 
         presentInfo.swapchainCount = 1;
@@ -1705,8 +1539,8 @@ private:
         VkFormat depthFormat = findDepthFormat();
 
         createImage(
-            m_SwapChainExtent.width,
-            m_SwapChainExtent.height,
+            m_SwapChain.extent().width,
+            m_SwapChain.extent().height,
             depthFormat,
             VK_IMAGE_TILING_OPTIMAL,
             VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
