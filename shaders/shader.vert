@@ -2,7 +2,9 @@
 
 layout(binding = 0) uniform UniformBufferObject
 {
-    float time;
+    mat4 model;
+    mat4 view;
+    mat4 proj;
 } ubo;
 
 layout(push_constant) uniform PushConstants
@@ -19,17 +21,9 @@ layout(location = 1) out vec2 fragUV;
 
 void main()
 {
-    float angle = ubo.time;
+    vec3 pos = vec3(inPosition * pushData.scale, 0.0);
 
-    mat2 rotation = mat2(
-        cos(angle), -sin(angle),
-        sin(angle),  cos(angle)
-    );
-
-    vec2 pos = rotation * inPosition;
-    pos *= pushData.scale;
-
-    gl_Position = vec4(pos, 0.0, 1.0);
+    gl_Position = ubo.proj * ubo.view * ubo.model * vec4(pos, 1.0);
 
     fragColor = inColor;
     fragUV = inUV;

@@ -13,10 +13,15 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
 struct UniformBufferObject
 {
-    float time = 0.0f;
-    float padding[3] = {};
+    glm::mat4 model;
+    glm::mat4 view;
+    glm::mat4 proj;
 };
 
 struct PushConstantData
@@ -79,6 +84,15 @@ Renderer::Renderer(Window& window,
         m_LogicalDevice,
         g_Vertices,
         g_Indices
+    );
+
+    m_Camera.setPosition({ 0.0f, 0.0f, 2.0f });
+    m_Camera.setRotation(0.0f, -glm::half_pi<float>());
+    m_Camera.setPerspective(
+        glm::radians(45.0f),
+        static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
+        0.1f,
+        10.0f
     );
 
     createUniformBuffers();
@@ -204,7 +218,14 @@ void Renderer::recreateSwapChain()
     cleanupSwapChain();
 
     m_SwapChain.recreate(width, height);
-    
+
+    m_Camera.setPerspective(
+        glm::radians(45.0f),
+        static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
+        0.1f,
+        10.0f
+    );
+
     createDepthResources();
 
     m_Pipeline.recreate(
@@ -439,13 +460,11 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
 void Renderer::updateUniformBuffer(uint32_t currentImage)
 {
-    static auto startTime = std::chrono::high_resolution_clock::now();
-
-    auto currentTime = std::chrono::high_resolution_clock::now();
-    float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
-
     UniformBufferObject ubo{};
-    ubo.time = time;
+
+    ubo.model = glm::mat4(1.0f);
+    ubo.view = m_Camera.view();
+    ubo.proj = m_Camera.projection();
 
     m_UniformBuffers[currentImage].write(&ubo, sizeof(ubo));
 }

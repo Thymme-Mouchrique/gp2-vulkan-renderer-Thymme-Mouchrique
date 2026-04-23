@@ -16,6 +16,7 @@
 #include "SyncObjects.h"
 #include "CommandSystem.h"
 #include "Mesh.h"
+#include "Camera.h"
 
 class Renderer
 {
@@ -88,4 +89,7 @@ private:
 
     // Depth
     std::unique_ptr<Image> m_DepthImage;
+
+    Camera m_Camera;
+
 };

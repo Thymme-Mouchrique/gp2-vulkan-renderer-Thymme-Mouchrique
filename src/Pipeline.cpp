@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <utility>
+#include "Vertex.h"
 
 namespace
 {
@@ -13,7 +14,7 @@ namespace
         {
             VkVertexInputBindingDescription bindingDescription{};
             bindingDescription.binding = 0;
-            bindingDescription.stride = sizeof(float) * 7;
+            bindingDescription.stride = sizeof(Vertex);
             bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
             return bindingDescription;
         }
@@ -25,17 +26,17 @@ namespace
             attributes[0].binding = 0;
             attributes[0].location = 0;
             attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
-            attributes[0].offset = 0;
+            attributes[0].offset = offsetof(Vertex, pos);
 
             attributes[1].binding = 0;
             attributes[1].location = 1;
             attributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
-            attributes[1].offset = sizeof(float) * 2;
+            attributes[1].offset = offsetof(Vertex, color);
 
             attributes[2].binding = 0;
             attributes[2].location = 2;
             attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
-            attributes[2].offset = sizeof(float) * 5;
+            attributes[2].offset = offsetof(Vertex, uv);
 
             return attributes;
         }
@@ -311,7 +312,7 @@ void Pipeline::createGraphicsPipeline(
     rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
     rasterizer.lineWidth = 1.0f;
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
-    rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; // TODO: FACING WRONG WAY LOL 
     rasterizer.depthBiasEnable = VK_FALSE;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
