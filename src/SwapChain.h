@@ -30,7 +30,6 @@ public:
     const std::vector<VkImageView>& imageViews() const { return m_ImageViews; }
 
     void recreate(uint32_t width, uint32_t height);
-
 private:
     const PhysicalDevice* m_PhysicalDevice = nullptr;
     const LogicalDevice* m_LogicalDevice = nullptr;

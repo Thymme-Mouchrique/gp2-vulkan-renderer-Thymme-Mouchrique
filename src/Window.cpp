@@ -1,7 +1,11 @@
 #include "Window.h"
 #include <stdexcept>
 
-Window::Window(uint32_t width, uint32_t height, const char* title) {
+Window::Window(uint32_t width, uint32_t height, const char* title) :
+    m_Height(height),
+    m_Width(width)
+
+{
     if (!glfwInit())
         throw std::runtime_error("failed to init GLFW");
 
