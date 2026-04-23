@@ -185,6 +185,8 @@ private:
 
     size_t m_CurrentFrame = 0;
 
+    bool m_FramebufferResized = false;
+
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
     VkBuffer m_VertexBuffer{};
@@ -217,14 +219,21 @@ private:
         glfwInit();
 
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
         m_Window = glfwCreateWindow(g_WIDTH, g_HEIGHT, "Vulkan", nullptr, nullptr);
         if (!m_Window) {
             throw std::runtime_error("failed to create GLFW window!");
         }
-    }
 
+        glfwSetWindowUserPointer(m_Window, this);
+        glfwSetFramebufferSizeCallback(m_Window, framebufferResizeCallback);
+    }
+    static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
+    {
+        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
+        app->m_FramebufferResized = true;
+    }
     void initVulkan()
     {
         createInstance();
@@ -295,64 +304,7 @@ private:
                     vkFreeMemory(m_Device, m_UniformBuffersMemory[i], nullptr);
             }
 
-            if (m_DepthImageView != VK_NULL_HANDLE)
-                vkDestroyImageView(m_Device, m_DepthImageView, nullptr);
-
-            if (m_DepthImage != VK_NULL_HANDLE)
-                vkDestroyImage(m_Device, m_DepthImage, nullptr);
-
-            if (m_DepthImageMemory != VK_NULL_HANDLE)
-                vkFreeMemory(m_Device, m_DepthImageMemory, nullptr);
-            if (m_TextureSampler != VK_NULL_HANDLE)
-                vkDestroySampler(m_Device, m_TextureSampler, nullptr);
-
-            if (m_TextureImageView != VK_NULL_HANDLE)
-                vkDestroyImageView(m_Device, m_TextureImageView, nullptr);
-
-            if (m_TextureImage != VK_NULL_HANDLE)
-                vkDestroyImage(m_Device, m_TextureImage, nullptr);
-
-            if (m_TextureImageMemory != VK_NULL_HANDLE)
-                vkFreeMemory(m_Device, m_TextureImageMemory, nullptr);
-
-            if (m_DescriptorPool != VK_NULL_HANDLE)
-                vkDestroyDescriptorPool(m_Device, m_DescriptorPool, nullptr);
-
-            if (m_DescriptorSetLayout != VK_NULL_HANDLE)
-                vkDestroyDescriptorSetLayout(m_Device, m_DescriptorSetLayout, nullptr);
-
-            if (m_VertexBuffer != VK_NULL_HANDLE)
-                vkDestroyBuffer(m_Device, m_VertexBuffer, nullptr);
-
-            if (m_VertexBufferMemory != VK_NULL_HANDLE)
-                vkFreeMemory(m_Device, m_VertexBufferMemory, nullptr);
-
-            if (m_CommandPool != VK_NULL_HANDLE)
-                vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
-
-            for (auto framebuffer : m_SwapChainFramebuffers)
-            {
-                if (framebuffer != VK_NULL_HANDLE)
-                    vkDestroyFramebuffer(m_Device, framebuffer, nullptr);
-            }
-
-            if (m_GraphicsPipeline != VK_NULL_HANDLE)
-                vkDestroyPipeline(m_Device, m_GraphicsPipeline, nullptr);
-
-            if (m_PipelineLayout != VK_NULL_HANDLE)
-                vkDestroyPipelineLayout(m_Device, m_PipelineLayout, nullptr);
-
-            if (m_RenderPass != VK_NULL_HANDLE)
-                vkDestroyRenderPass(m_Device, m_RenderPass, nullptr);
-
-            for (auto imageView : m_SwapChainImageViews)
-            {
-                if (imageView != VK_NULL_HANDLE)
-                    vkDestroyImageView(m_Device, imageView, nullptr);
-            }
-
-            if (m_SwapChain != VK_NULL_HANDLE)
-                vkDestroySwapchainKHR(m_Device, m_SwapChain, nullptr);
+            cleanupSwapChain();
 
             vkDestroyDevice(m_Device, nullptr);
             m_Device = VK_NULL_HANDLE;
@@ -384,7 +336,93 @@ private:
 
         glfwTerminate();
     }
+    void cleanupSwapChain()
+    {
+        for (auto framebuffer : m_SwapChainFramebuffers)
+        {
+            if (framebuffer != VK_NULL_HANDLE)
+            {
+                vkDestroyFramebuffer(m_Device, framebuffer, nullptr);
+            }
+        }
+        m_SwapChainFramebuffers.clear();
 
+        if (m_DepthImageView != VK_NULL_HANDLE)
+        {
+            vkDestroyImageView(m_Device, m_DepthImageView, nullptr);
+            m_DepthImageView = VK_NULL_HANDLE;
+        }
+
+        if (m_DepthImage != VK_NULL_HANDLE)
+        {
+            vkDestroyImage(m_Device, m_DepthImage, nullptr);
+            m_DepthImage = VK_NULL_HANDLE;
+        }
+
+        if (m_DepthImageMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(m_Device, m_DepthImageMemory, nullptr);
+            m_DepthImageMemory = VK_NULL_HANDLE;
+        }
+
+        if (m_GraphicsPipeline != VK_NULL_HANDLE)
+        {
+            vkDestroyPipeline(m_Device, m_GraphicsPipeline, nullptr);
+            m_GraphicsPipeline = VK_NULL_HANDLE;
+        }
+
+        if (m_PipelineLayout != VK_NULL_HANDLE)
+        {
+            vkDestroyPipelineLayout(m_Device, m_PipelineLayout, nullptr);
+            m_PipelineLayout = VK_NULL_HANDLE;
+        }
+
+        if (m_RenderPass != VK_NULL_HANDLE)
+        {
+            vkDestroyRenderPass(m_Device, m_RenderPass, nullptr);
+            m_RenderPass = VK_NULL_HANDLE;
+        }
+
+        for (auto imageView : m_SwapChainImageViews)
+        {
+            if (imageView != VK_NULL_HANDLE)
+            {
+                vkDestroyImageView(m_Device, imageView, nullptr);
+            }
+        }
+        m_SwapChainImageViews.clear();
+
+        if (m_SwapChain != VK_NULL_HANDLE)
+        {
+            vkDestroySwapchainKHR(m_Device, m_SwapChain, nullptr);
+            m_SwapChain = VK_NULL_HANDLE;
+        }
+
+        m_SwapChainImages.clear();
+    }
+    void recreateSwapChain()
+    {
+        int width = 0;
+        int height = 0;
+        glfwGetFramebufferSize(m_Window, &width, &height);
+
+        while (width == 0 || height == 0)
+        {
+            glfwGetFramebufferSize(m_Window, &width, &height);
+            glfwWaitEvents();
+        }
+
+        vkDeviceWaitIdle(m_Device);
+
+        cleanupSwapChain();
+
+        createSwapChain();
+        createImageViews();
+        createRenderPass();
+        createGraphicsPipeline();
+        createDepthResources();
+        createFramebuffers();
+    }
     static std::vector<char> readFile(const std::string& filename)
     {
         std::ifstream file(filename, std::ios::ate | std::ios::binary);
@@ -1105,7 +1143,7 @@ private:
             VK_TRUE,
             UINT64_MAX);
 
-        uint32_t imageIndex;
+        uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(
             m_Device,
             m_SwapChain,
@@ -1114,7 +1152,12 @@ private:
             VK_NULL_HANDLE,
             &imageIndex);
 
-        if (result != VK_SUCCESS)
+        if (result == VK_ERROR_OUT_OF_DATE_KHR)
+        {
+            recreateSwapChain();
+            return;
+        }
+        else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
         {
             throw std::runtime_error("failed to acquire swap chain image!");
         }
@@ -1181,7 +1224,12 @@ private:
 
         result = vkQueuePresentKHR(m_PresentQueue, &presentInfo);
 
-        if (result != VK_SUCCESS)
+        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized)
+        {
+            m_FramebufferResized = false;
+            recreateSwapChain();
+        }
+        else if (result != VK_SUCCESS)
         {
             throw std::runtime_error("failed to present swap chain image!");
         }
@@ -1679,6 +1727,11 @@ private:
         if (newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
         {
             barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+
+            if (hasStencilComponent(format))
+            {
+                barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
+            }
         }
         else
         {
@@ -1715,8 +1768,7 @@ private:
             newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
         {
             barrier.srcAccessMask = 0;
-            barrier.dstAccessMask =
-                VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+            barrier.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
                 VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
             sourceStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
@@ -1906,6 +1958,11 @@ private:
 
         throw std::runtime_error("failed to find supported format!");
     }
+    bool hasStencilComponent(VkFormat format)
+    {
+        return format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
+            format == VK_FORMAT_D24_UNORM_S8_UINT;
+    }
     VkFormat findDepthFormat()
     {
         return findSupportedFormat(
@@ -2017,7 +2074,14 @@ private:
             return capabilities.currentExtent;
         }
 
-        VkExtent2D actualExtent = { g_WIDTH, g_HEIGHT };
+        int width = 0;
+        int height = 0;
+        glfwGetFramebufferSize(m_Window, &width, &height);
+
+        VkExtent2D actualExtent = {
+            static_cast<uint32_t>(width),
+            static_cast<uint32_t>(height)
+        };
 
         actualExtent.width = std::clamp(
             actualExtent.width,
