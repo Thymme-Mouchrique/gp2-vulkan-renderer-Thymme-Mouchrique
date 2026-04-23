@@ -15,6 +15,7 @@
 #include "DescriptorManager.h"
 #include "SyncObjects.h"
 #include "CommandSystem.h"
+#include "Mesh.h"
 
 class Renderer
 {
@@ -33,7 +34,6 @@ private:
     // --- Core creation ---
     void createFramebuffers();
     void createDepthResources();
-    void createVertexBuffer();
     void createUniformBuffers();
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
@@ -77,7 +77,7 @@ private:
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
     // Buffers
-    Buffer m_VertexBuffer;
+    Mesh m_Mesh;
     std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors

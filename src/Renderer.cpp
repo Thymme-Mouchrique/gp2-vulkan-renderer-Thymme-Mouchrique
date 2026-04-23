@@ -8,47 +8,10 @@
 #include <cmath>
 #include <fstream>
 #include <algorithm>
+#include "Vertex.h"
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
-
-struct Vertex
-{
-    float pos[2];
-    float color[3];
-    float uv[2];
-
-    static VkVertexInputBindingDescription getBindingDescription()
-    {
-        VkVertexInputBindingDescription bindingDescription{};
-        bindingDescription.binding = 0;
-        bindingDescription.stride = sizeof(Vertex);
-        bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-        return bindingDescription;
-    }
-
-    static std::array<VkVertexInputAttributeDescription, 3> getAttributeDescriptions()
-    {
-        std::array<VkVertexInputAttributeDescription, 3> attributes{};
-
-        attributes[0].binding = 0;
-        attributes[0].location = 0;
-        attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
-        attributes[0].offset = offsetof(Vertex, pos);
-
-        attributes[1].binding = 0;
-        attributes[1].location = 1;
-        attributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
-        attributes[1].offset = offsetof(Vertex, color);
-
-        attributes[2].binding = 0;
-        attributes[2].location = 2;
-        attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
-        attributes[2].offset = offsetof(Vertex, uv);
-
-        return attributes;
-    }
-};
 
 struct UniformBufferObject
 {
@@ -68,6 +31,10 @@ const std::vector<Vertex> g_Vertices =
     { {-0.5f,  0.5f }, {0,0,1}, {0.0f, 0.0f} }
 };
 
+const std::vector<uint32_t> g_Indices =
+{
+    0, 1, 2
+};
 // ------------------------------------------------------------
 // Constructor
 // ------------------------------------------------------------
@@ -107,7 +74,13 @@ Renderer::Renderer(Window& window,
         "textures/texture.jpg"
     );
 
-    createVertexBuffer();
+    m_Mesh = Mesh(
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        g_Vertices,
+        g_Indices
+    );
+
     createUniformBuffers();
     
     m_DescriptorManager = DescriptorManager(
@@ -207,11 +180,7 @@ void Renderer::drawFrame()
         throw std::runtime_error("failed to present swap chain image");
     }
 
-    m_Pipeline.recreate(
-        m_SwapChain,
-        "shaders/vert.spv",
-        "shaders/frag.spv"
-    );
+   
 
     m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
@@ -237,6 +206,13 @@ void Renderer::recreateSwapChain()
     m_SwapChain.recreate(width, height);
     
     createDepthResources();
+
+    m_Pipeline.recreate(
+        m_SwapChain,
+        "shaders/vert.spv",
+        "shaders/frag.spv"
+    );
+
     createFramebuffers();
 
     m_DescriptorManager.recreate(
@@ -261,8 +237,9 @@ void Renderer::cleanup()
     m_Texture.reset();
 
     m_UniformBuffers.clear();
-    m_VertexBuffer = Buffer{};
-    
+
+    m_Mesh = Mesh{};
+
     m_SyncObjects = SyncObjects{};
 
     m_CommandSystem = CommandSystem{};
@@ -336,19 +313,6 @@ void Renderer::createDepthResources()
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
         1
     );
-}
-void Renderer::createVertexBuffer()
-{
-    VkDeviceSize bufferSize = sizeof(g_Vertices[0]) * g_Vertices.size();
-
-    m_VertexBuffer = Buffer(
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        bufferSize,
-        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-    m_VertexBuffer.write(g_Vertices.data(), bufferSize);
 }
 
 void Renderer::createUniformBuffers()
@@ -437,10 +401,8 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline.handle());
 
-    VkBuffer vertexBuffers[] = { m_VertexBuffer.handle() };
-    VkDeviceSize offsets[] = { 0 };
+    m_Mesh.bind(commandBuffer);
 
-    vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
     VkDescriptorSet descriptorSet =
         m_DescriptorManager.set(m_CurrentFrame);
 
@@ -465,12 +427,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         sizeof(PushConstantData),
         &pushData);
 
-    vkCmdDraw(
-        commandBuffer,
-        static_cast<uint32_t>(g_Vertices.size()),
-        1,
-        0,
-        0);
+    m_Mesh.draw(commandBuffer);
 
     vkCmdEndRenderPass(commandBuffer);
 

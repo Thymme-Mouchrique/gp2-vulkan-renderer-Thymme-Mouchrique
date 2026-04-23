@@ -130,8 +130,8 @@
 1703	1948	7986781771157582	_deps/glfw-build/tests/triangle-vulkan.exe	588418da529ab976
 78	596	7986872314215175	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	d4ffa5078416a321
 106	2046	7986845810113369	_deps/glm-build/glm/CMakeFiles/glm.dir/detail/glm.cpp.obj	d492ab8c10f05e36
-1015	1323	7986869149884550	gp2-vulkan-renderer-Thymme-Mouchrique.exe	eda2de3cf32bf55e
-127	3224	7986872764530851	build.ninja	5ff92fa91daae41b
+380	620	7986872813614105	gp2-vulkan-renderer-Thymme-Mouchrique.exe	e9c90871a732f774
+127	3224	7986888255180944	build.ninja	5ff92fa91daae41b
 93	506	7926827253542434	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/vulkan_tutorial.cpp.obj	4382f6e27560d911
 53	383	7986845805659079	clean	8c45b54705a541e8
 114	736	7986845810194774	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Window.cpp.obj	890d10427db65378
@@ -148,4 +148,10 @@
 96	636	7986858608487879	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Pipeline.cpp.obj	81afab4762909d3f
 69	432	7986869140425128	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/DescriptorManager.cpp.obj	6db9fbf4b9dc1bcd
 61	379	7986872810423074	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/CommandSystem.cpp.obj	49a56069f23fc7bc
-380	620	7986872813614105	gp2-vulkan-renderer-Thymme-Mouchrique.exe	e9c90871a732f774
+82	689	7986888835990542	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Mesh.cpp.obj	7cdbbe15276ca165
+73	1295	7986888835902775	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Renderer.cpp.obj	3c54ea1e99f5e898
+1296	1755	7986888848117721	gp2-vulkan-renderer-Thymme-Mouchrique.exe	5f983007bca03268
+80	444	7986890885536311	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Mesh.cpp.obj	7cdbbe15276ca165
+71	641	7986890885458547	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/main.cpp.obj	d4ffa5078416a321
+75	1095	7986890885488444	CMakeFiles/gp2-vulkan-renderer-Thymme-Mouchrique.dir/src/Renderer.cpp.obj	3c54ea1e99f5e898
+1096	1382	7986890895704129	gp2-vulkan-renderer-Thymme-Mouchrique.exe	5f983007bca03268
