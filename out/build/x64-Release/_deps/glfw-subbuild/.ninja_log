@@ -1,0 +1,21 @@
+# ninja log v6
+2	45	7986951397408799	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-mkdir	54436e75628f799
+2	45	7986951397408799	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-mkdir	54436e75628f799
+45	2554	7986951422501865	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-download	d6c602eabe95679c
+45	2554	7986951422501865	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-download	d6c602eabe95679c
+2555	2671	7986951422551854	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-update	98b8b0de07cfffad
+2555	2671	7986951422551854	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-update	98b8b0de07cfffad
+2672	2710	7986951424068195	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-patch	d815b896ce5a1c76
+2672	2710	7986951424068195	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-patch	d815b896ce5a1c76
+2710	2747	7986951424439368	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-configure	fa5785ebebe75659
+2710	2747	7986951424439368	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-configure	fa5785ebebe75659
+2748	2787	7986951424824038	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-build	e1088b74f03b6671
+2748	2787	7986951424824038	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-build	e1088b74f03b6671
+2787	2822	7986951425186707	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-install	68041528424fc36c
+2787	2822	7986951425186707	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-install	68041528424fc36c
+2822	2858	7986951425547878	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-test	95284b5e209e73f4
+2822	2858	7986951425547878	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-test	95284b5e209e73f4
+2858	2905	7986951426028125	CMakeFiles/glfw-populate-complete	249cf394658331e7
+2858	2905	7986951426028125	glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-done	249cf394658331e7
+2858	2905	7986951426028125	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/CMakeFiles/glfw-populate-complete	249cf394658331e7
+2858	2905	7986951426028125	C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release/_deps/glfw-subbuild/glfw-populate-prefix/src/glfw-populate-stamp/glfw-populate-done	249cf394658331e7

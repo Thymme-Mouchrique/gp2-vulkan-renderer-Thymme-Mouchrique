@@ -1,0 +1,8 @@
+[
+{
+  "directory": "C:/Users/Thymme/Desktop/school/jaar 2,5/Semester 2/GP2/Proj/gp2-vulkan-renderer-Thymme-Mouchrique/out/build/x64-Release",
+  "command": "C:\\PROGRA~1\\MICROS~4\\2022\\COMMUN~1\\VC\\Tools\\MSVC\\1444~1.352\\bin\\Hostx64\\x64\\cl.exe  /nologo /TP /DWIN32 /D_WINDOWS /EHsc /Zi /O2 /Ob1 /DNDEBUG -MD /Fo_deps\\tinygltf-build\\CMakeFiles\\loader_example.dir\\loader_example.cc.obj /Fd_deps\\tinygltf-build\\CMakeFiles\\loader_example.dir\\ /FS -c \"C:\\Users\\Thymme\\Desktop\\school\\jaar 2,5\\Semester 2\\GP2\\Proj\\gp2-vulkan-renderer-Thymme-Mouchrique\\out\\build\\x64-Release\\_deps\\tinygltf-src\\loader_example.cc\"",
+  "file": "C:\\Users\\Thymme\\Desktop\\school\\jaar 2,5\\Semester 2\\GP2\\Proj\\gp2-vulkan-renderer-Thymme-Mouchrique\\out\\build\\x64-Release\\_deps\\tinygltf-src\\loader_example.cc",
+  "output": "_deps\\tinygltf-build\\CMakeFiles\\loader_example.dir\\loader_example.cc.obj"
+}
+]
