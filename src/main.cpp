@@ -15,8 +15,8 @@
 #include "Renderer.h"
 #include "VulkanGlobals.h"
 
-constexpr uint32_t WIDTH = 800;
-constexpr uint32_t HEIGHT = 600;
+constexpr uint32_t WIDTH = 1080;
+constexpr uint32_t HEIGHT = 720;
 
 #ifdef NDEBUG
 constexpr bool enableValidationLayers = false;
