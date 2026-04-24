@@ -4,6 +4,11 @@
 # CMAKE
 out/
 
+#GLFW
+_deps/
+**/_deps/
+
+
 ### C++ ###
 # Prerequisites
 *.d
