@@ -17,6 +17,14 @@ public:
         LogicalDevice& logicalDevice,
         VkCommandPool commandPool,
         const std::string& filename);
+    Texture(
+        PhysicalDevice& physicalDevice,
+        LogicalDevice& logicalDevice,
+        VkCommandPool commandPool,
+        const unsigned char* pixels,
+        int width,
+        int height,
+        int channels);
 
     ~Texture();
 
@@ -44,6 +52,11 @@ private:
         VkBuffer& buffer,
         VkDeviceMemory& bufferMemory);
 
+    void createTextureImageFromMemory(
+        const unsigned char* pixels,
+        int width,
+        int height,
+		int channels);
 private:
     PhysicalDevice* m_PhysicalDevice = nullptr;
     LogicalDevice* m_LogicalDevice = nullptr;

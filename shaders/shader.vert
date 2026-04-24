@@ -13,7 +13,7 @@ layout(push_constant) uniform PushConstants
     int textureIndex;
 } pushData;
 
-layout(location = 0) in vec2 inPosition;
+layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inColor;
 layout(location = 2) in vec2 inUV;
 
@@ -22,7 +22,7 @@ layout(location = 1) out vec2 fragUV;
 
 void main()
 {
-    vec3 pos = vec3(inPosition * pushData.scale, 0.0);
+    vec3 pos = inPosition * pushData.scale;
 
     gl_Position = ubo.proj * ubo.view * ubo.model * vec4(pos, 1.0);
 

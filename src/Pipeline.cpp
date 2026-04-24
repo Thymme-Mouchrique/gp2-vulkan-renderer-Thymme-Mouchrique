@@ -8,40 +8,6 @@
 
 namespace
 {
-    struct VertexInputLayout
-    {
-        static VkVertexInputBindingDescription getBindingDescription()
-        {
-            VkVertexInputBindingDescription bindingDescription{};
-            bindingDescription.binding = 0;
-            bindingDescription.stride = sizeof(Vertex);
-            bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-            return bindingDescription;
-        }
-
-        static std::array<VkVertexInputAttributeDescription, 3> getAttributeDescriptions()
-        {
-            std::array<VkVertexInputAttributeDescription, 3> attributes{};
-
-            attributes[0].binding = 0;
-            attributes[0].location = 0;
-            attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
-            attributes[0].offset = offsetof(Vertex, pos);
-
-            attributes[1].binding = 0;
-            attributes[1].location = 1;
-            attributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
-            attributes[1].offset = offsetof(Vertex, color);
-
-            attributes[2].binding = 0;
-            attributes[2].location = 2;
-            attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
-            attributes[2].offset = offsetof(Vertex, uv);
-
-            return attributes;
-        }
-    };
-
     struct PushConstantData
     {
         float scale = 1.0f;
@@ -272,8 +238,8 @@ void Pipeline::createGraphicsPipeline(
         fragShaderStageInfo
     };
 
-    auto bindingDescription = VertexInputLayout::getBindingDescription();
-    auto attributeDescriptions = VertexInputLayout::getAttributeDescriptions();
+    auto bindingDescription = Vertex::getBindingDescription();
+    auto attributeDescriptions = Vertex::getAttributeDescriptions();
 
     VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
     vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -337,7 +303,9 @@ void Pipeline::createGraphicsPipeline(
     colorBlending.pAttachments = &colorBlendAttachment;
 
     VkPushConstantRange pushConstantRange{};
-    pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    pushConstantRange.stageFlags =
+        VK_SHADER_STAGE_VERTEX_BIT |
+        VK_SHADER_STAGE_FRAGMENT_BIT;
     pushConstantRange.offset = 0;
     pushConstantRange.size = sizeof(PushConstantData);
 

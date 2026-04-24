@@ -2,11 +2,10 @@
 
 #include <filesystem>
 #include <stdexcept>
-#include <unordered_map>
 
 #define TINYGLTF_IMPLEMENTATION
-#define TINYGLTF_NO_STB_IMAGE
 #define TINYGLTF_NO_STB_IMAGE_WRITE
+#define TINYGLTF_NO_IMAGE_WRITE
 #include <tiny_gltf.h>
 
 namespace
@@ -17,25 +16,38 @@ namespace
         int textureIndex = 0;
     };
 
-    template <typename T>
-    const T* accessorData(const tinygltf::Model& model, const tinygltf::Accessor& accessor)
+    template<typename T>
+    const T* getAccessorData(const tinygltf::Model& model, const tinygltf::Accessor& accessor)
     {
         const tinygltf::BufferView& view = model.bufferViews[accessor.bufferView];
         const tinygltf::Buffer& buffer = model.buffers[view.buffer];
 
-        const size_t offset = view.byteOffset + accessor.byteOffset;
+        size_t offset = view.byteOffset + accessor.byteOffset;
         return reinterpret_cast<const T*>(buffer.data.data() + offset);
     }
 
-    std::string parentDirectory(const std::string& path)
+    std::string getDirectory(const std::string& path)
     {
-        std::filesystem::path filePath(path);
-        return filePath.parent_path().string();
+        return std::filesystem::path(path).parent_path().string();
     }
 
-    std::string makePath(const std::string& directory, const std::string& file)
+    std::string joinPath(const std::string& a, const std::string& b)
     {
-        return (std::filesystem::path(directory) / file).string();
+        return (std::filesystem::path(a) / b).string();
+    }
+
+    static bool LoadImageDataStub(
+        tinygltf::Image*,
+        const int,
+        std::string*,
+        std::string*,
+        int,
+        int,
+        const unsigned char*,
+        int,
+        void*)
+    {
+        return true;
     }
 }
 
@@ -55,6 +67,8 @@ void Model::loadFromGltf(
     const std::string& gltfPath)
 {
     tinygltf::TinyGLTF loader;
+    loader.SetImageLoader(LoadImageDataStub, nullptr);
+
     tinygltf::Model gltfModel;
     std::string error;
     std::string warning;
@@ -62,84 +76,104 @@ void Model::loadFromGltf(
     bool loaded = false;
 
     if (gltfPath.ends_with(".glb"))
-    {
         loaded = loader.LoadBinaryFromFile(&gltfModel, &error, &warning, gltfPath);
-    }
     else
-    {
         loaded = loader.LoadASCIIFromFile(&gltfModel, &error, &warning, gltfPath);
-    }
-
-    if (!warning.empty())
-    {
-    }
 
     if (!loaded)
-    {
         throw std::runtime_error("failed to load glTF model: " + gltfPath + " " + error);
+
+    const std::string directory = getDirectory(gltfPath);
+
+    // fallback texture at slot 0 (its the wierd guy...)
+    m_Textures.push_back(std::make_unique<Texture>(
+        physicalDevice,
+        logicalDevice,
+        commandPool,
+        "textures/texture.jpg"));
+
+    m_TextureRefs.push_back(m_Textures.back().get());
+
+    // load gltf textures
+    for (const tinygltf::Texture& gltfTexture : gltfModel.textures)
+    {
+        if (gltfTexture.source < 0)
+            continue;
+
+        const tinygltf::Image& image = gltfModel.images[gltfTexture.source];
+
+        if (!image.image.empty()) {
+            m_Textures.push_back(std::make_unique<Texture>(
+                physicalDevice,
+                logicalDevice,
+                commandPool,
+                image.image.data(),
+                image.width,
+                image.height,
+                image.component));
+        }
+        else if (!image.uri.empty()) {
+            std::string texturePath = joinPath(directory, image.uri);
+
+            m_Textures.push_back(std::make_unique<Texture>(
+                physicalDevice,
+                logicalDevice,
+                commandPool,
+                texturePath));
+        }
+
+
+
+        m_TextureRefs.push_back(m_Textures.back().get());
     }
-
-    const std::string directory = parentDirectory(gltfPath);
-
-    loadTextures(physicalDevice, logicalDevice, commandPool, directory);
 
     for (const tinygltf::Mesh& gltfMesh : gltfModel.meshes)
     {
         for (const tinygltf::Primitive& primitive : gltfMesh.primitives)
         {
             if (primitive.mode != TINYGLTF_MODE_TRIANGLES)
-            {
                 continue;
-            }
 
             if (!primitive.attributes.contains("POSITION"))
-            {
                 continue;
-            }
 
-            const tinygltf::Accessor& positionAccessor =
+            const tinygltf::Accessor& posAccessor =
                 gltfModel.accessors[primitive.attributes.at("POSITION")];
 
-            const float* positions = accessorData<float>(gltfModel, positionAccessor);
+            const float* positions = getAccessorData<float>(gltfModel, posAccessor);
 
-            const float* texcoords = nullptr;
-            bool hasTexcoords = primitive.attributes.contains("TEXCOORD_0");
+            const float* uvs = nullptr;
 
-            if (hasTexcoords)
+            if (primitive.attributes.contains("TEXCOORD_0"))
             {
-                const tinygltf::Accessor& texcoordAccessor =
+                const tinygltf::Accessor& uvAccessor =
                     gltfModel.accessors[primitive.attributes.at("TEXCOORD_0")];
 
-                texcoords = accessorData<float>(gltfModel, texcoordAccessor);
+                uvs = getAccessorData<float>(gltfModel, uvAccessor);
             }
 
             std::vector<Vertex> vertices;
-            vertices.reserve(positionAccessor.count);
+            vertices.reserve(posAccessor.count);
 
-            for (size_t i = 0; i < positionAccessor.count; i++)
+            for (size_t i = 0; i < posAccessor.count; i++)
             {
-                Vertex vertex{};
+                Vertex v{};
 
-                vertex.pos[0] = positions[i * 3 + 0];
-                vertex.pos[1] = positions[i * 3 + 1];
-                vertex.pos[2] = positions[i * 3 + 2];
+                v.pos[0] = positions[i * 3 + 0];
+                v.pos[1] = positions[i * 3 + 1];
+                v.pos[2] = positions[i * 3 + 2];
 
-                vertex.color[0] = 1.0f;
-                vertex.color[1] = 1.0f;
-                vertex.color[2] = 1.0f;
+                v.color[0] = 1.0f;
+                v.color[1] = 1.0f;
+                v.color[2] = 1.0f;
 
-                if (hasTexcoords)
+                if (uvs)
                 {
-                    vertex.uv[0] = texcoords[i * 2 + 0];
-                    vertex.uv[1] = texcoords[i * 2 + 1];
-                }
-                else
-                {
-                    vertex.uv[0] = 0.0f;
-                    vertex.uv[1] = 0.0f;
+                    v.uv[0] = uvs[i * 2 + 0];
+                    v.uv[1] = uvs[i * 2 + 1];
                 }
 
-                vertices.push_back(vertex);
+                vertices.push_back(v);
             }
 
             std::vector<uint32_t> indices;
@@ -149,14 +183,9 @@ void Model::loadFromGltf(
                 const tinygltf::Accessor& indexAccessor =
                     gltfModel.accessors[primitive.indices];
 
-                const tinygltf::BufferView& indexView =
-                    gltfModel.bufferViews[indexAccessor.bufferView];
-
-                const tinygltf::Buffer& indexBuffer =
-                    gltfModel.buffers[indexView.buffer];
-
-                const unsigned char* indexData =
-                    indexBuffer.data.data() + indexView.byteOffset + indexAccessor.byteOffset;
+                const unsigned char* data =
+                    reinterpret_cast<const unsigned char*>(
+                        getAccessorData<unsigned char>(gltfModel, indexAccessor));
 
                 indices.reserve(indexAccessor.count);
 
@@ -165,84 +194,63 @@ void Model::loadFromGltf(
                     switch (indexAccessor.componentType)
                     {
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
-                        indices.push_back(reinterpret_cast<const uint16_t*>(indexData)[i]);
+                        indices.push_back(reinterpret_cast<const uint16_t*>(data)[i]);
                         break;
 
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
-                        indices.push_back(reinterpret_cast<const uint32_t*>(indexData)[i]);
+                        indices.push_back(reinterpret_cast<const uint32_t*>(data)[i]);
                         break;
 
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
-                        indices.push_back(reinterpret_cast<const uint8_t*>(indexData)[i]);
+                        indices.push_back(reinterpret_cast<const uint8_t*>(data)[i]);
                         break;
-
-                    default:
-                        throw std::runtime_error("unsupported glTF index type");
                     }
                 }
             }
             else
             {
-                indices.reserve(vertices.size());
-
-                for (uint32_t i = 0; i < static_cast<uint32_t>(vertices.size()); i++)
-                {
+                for (uint32_t i = 0; i < vertices.size(); i++)
                     indices.push_back(i);
-                }
             }
 
-            Primitive outPrimitive{};
-            outPrimitive.mesh = Mesh(
+            Primitive out{};
+            out.mesh = Mesh(
                 physicalDevice,
                 logicalDevice,
                 vertices,
                 indices);
 
-            outPrimitive.textureIndex = getBaseColorTextureIndex(primitive.material);
+            out.textureIndex = getBaseColorTextureIndex(
+                gltfModel,
+                primitive.material);
 
-            m_Primitives.push_back(std::move(outPrimitive));
+            m_Primitives.push_back(std::move(out));
         }
     }
-
-    if (m_Primitives.empty())
-    {
-        throw std::runtime_error("glTF model loaded, but no renderable primitives were found");
-    }
 }
 
-void Model::loadTextures(
-    PhysicalDevice& physicalDevice,
-    LogicalDevice& logicalDevice,
-    VkCommandPool commandPool,
-    const std::string& directory)
+int Model::getBaseColorTextureIndex(
+    const tinygltf::Model& gltfModel,
+    int materialIndex) const
 {
-    // Texture 0 is expected to be your fallback texture.
-    // Renderer should add its fallback texture ref before model texture refs if needed.
-    // For now this loader fills actual glTF textures starting at index 0.
+    if (materialIndex < 0)
+        return 0;
 
-    tinygltf::TinyGLTF loader;
-    tinygltf::Model gltfModel;
-    std::string error;
-    std::string warning;
+    const tinygltf::Material& material = gltfModel.materials[materialIndex];
 
-    // This is intentionally empty. Textures are loaded during loadFromGltf where the model exists.
-    // Kept as a function so the class structure is ready for texture loading in the next patch.
-}
+    if (material.pbrMetallicRoughness.baseColorTexture.index < 0)
+        return 0;
 
-int Model::getBaseColorTextureIndex(int materialIndex) const
-{
-    // Temporary until texture extraction is wired.
-    // Keeps geometry loading working first.
-    return 0;
+    return material.pbrMetallicRoughness.baseColorTexture.index + 1;
 }
 
 void Model::draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout) const
 {
     for (const Primitive& primitive : m_Primitives)
     {
-        PushConstantData pushData{};
-        pushData.scale = 1.0f;
-        pushData.textureIndex = primitive.textureIndex;
+        PushConstantData push{};
+        push.scale = 0.01f;
+        push.textureIndex = primitive.textureIndex;
 
         vkCmdPushConstants(
             commandBuffer,
@@ -250,7 +258,7 @@ void Model::draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout)
             VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
             0,
             sizeof(PushConstantData),
-            &pushData);
+            &push);
 
         primitive.mesh.bind(commandBuffer);
         primitive.mesh.draw(commandBuffer);

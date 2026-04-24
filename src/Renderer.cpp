@@ -9,7 +9,7 @@
 #include <fstream>
 #include <algorithm>
 #include "Vertex.h"
-
+#include <iostream>
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
@@ -29,18 +29,18 @@ struct PushConstantData
     float scale = 1.0f;
     int textureIndex = 0;
 };
-
-const std::vector<Vertex> g_Vertices =
-{
-    { { 0.0f, -0.5f }, {1,0,0}, {0.5f, 1.0f} },
-    { { 0.5f,  0.5f }, {0,1,0}, {1.0f, 0.0f} },
-    { {-0.5f,  0.5f }, {0,0,1}, {0.0f, 0.0f} }
-};
-
-const std::vector<uint32_t> g_Indices =
-{
-    0, 1, 2
-};
+//
+//const std::vector<Vertex> g_Vertices =
+//{
+//    { { 0.0f, -0.5f }, {1,0,0}, {0.5f, 1.0f} },
+//    { { 0.5f,  0.5f }, {0,1,0}, {1.0f, 0.0f} },
+//    { {-0.5f,  0.5f }, {0,0,1}, {0.0f, 0.0f} }
+//};
+//
+//const std::vector<uint32_t> g_Indices =
+//{
+//    0, 1, 2
+//};
 // ------------------------------------------------------------
 // Constructor
 // ------------------------------------------------------------
@@ -80,22 +80,23 @@ Renderer::Renderer(Window& window,
         "textures/texture.jpg"
     );
 
-    m_TextureRefs = { m_Texture.get() };
-
-    m_Mesh = Mesh(
+    m_Model = Model(
         m_PhysicalDevice,
         m_LogicalDevice,
-        g_Vertices,
-        g_Indices
+        m_CommandSystem.pool(),
+        "assets/Sponza/glTF/Sponza.gltf"
     );
 
-    m_Camera.setPosition({ 0.0f, 0.0f, 2.0f });
-    m_Camera.setRotation(0.0f, -glm::half_pi<float>());
+    m_TextureRefs = m_Model.textureRefs();
+
+    //TODO: these values should be based on the camera object because now you have to set them twice (in the swapchain too)
+    m_Camera.setPosition({ 10.0f, 1.5f, 0.f });
+    m_Camera.setRotation(0.0f, -glm::pi<float>());
     m_Camera.setPerspective(
-        glm::radians(45.0f),
+        glm::radians(60.f),
         static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
         0.1f,
-        10.0f
+        10000.0f
     );
 
     createUniformBuffers();
@@ -151,7 +152,7 @@ void Renderer::drawFrame()
 
     updateMouseLook();
     updateCamera(deltaTime);
-
+   
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
     recordCommandBuffer(commandBuffer, imageIndex);
 
@@ -228,10 +229,10 @@ void Renderer::recreateSwapChain()
     m_SwapChain.recreate(width, height);
 
     m_Camera.setPerspective(
-        glm::radians(45.0f),
+        glm::radians(60.f),
         static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
         0.1f,
-        10.0f
+        10000.0f
     );
 
     createDepthResources();
@@ -255,7 +256,7 @@ void Renderer::recreateSwapChain()
 // camera mov
 void Renderer::updateCamera(float deltaTime)
 {
-    const float speed = 2.5f;
+    const float speed = 5.f;
 
     glm::vec3 position = m_Camera.position();
 
@@ -284,6 +285,11 @@ void Renderer::updateCamera(float deltaTime)
 
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
         position -= right * speed * deltaTime;
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_E) == GLFW_PRESS)
+        position.y += speed * deltaTime;
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
+        position.y -= speed * deltaTime;
 
     m_Camera.setPosition(position);
 }
@@ -335,7 +341,7 @@ void Renderer::cleanup()
 
     m_UniformBuffers.clear();
 
-    m_Mesh = Mesh{};
+	m_Model = Model{};
 
     m_SyncObjects = SyncObjects{};
 
@@ -472,8 +478,6 @@ VkFormat Renderer::findDepthFormat()
 
 void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 {
-
-
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
@@ -500,8 +504,6 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline.handle());
 
-    m_Mesh.bind(commandBuffer);
-
     VkDescriptorSet descriptorSet =
         m_DescriptorManager.set(m_CurrentFrame);
 
@@ -515,20 +517,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         0,
         nullptr);
 
-    PushConstantData pushData{};
-    pushData.scale = 1.0f;
-    pushData.textureIndex = 0;
-
-    vkCmdPushConstants(
-        commandBuffer,
-        m_Pipeline.layout(),
-        VK_SHADER_STAGE_VERTEX_BIT,
-        0,
-        sizeof(PushConstantData),
-        &pushData);
-
-    m_Mesh.draw(commandBuffer);
-
+    m_Model.draw(commandBuffer, m_Pipeline.layout());
     vkCmdEndRenderPass(commandBuffer);
 
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)

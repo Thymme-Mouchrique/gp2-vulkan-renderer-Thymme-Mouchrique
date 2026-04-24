@@ -11,6 +11,11 @@
 #include "PhysicalDevice.h"
 #include "Texture.h"
 
+namespace tinygltf
+{
+    class Model;
+}
+
 class Model
 {
 public:
@@ -52,7 +57,9 @@ private:
         VkCommandPool commandPool,
         const std::string& directory);
 
-    int getBaseColorTextureIndex(int materialIndex) const;
+    int getBaseColorTextureIndex(
+        const tinygltf::Model& gltfModel,
+        int materialIndex) const;
 
 private:
     std::vector<Primitive> m_Primitives;

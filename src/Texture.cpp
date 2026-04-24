@@ -21,6 +21,22 @@ Texture::Texture(
     createTextureImage(filename);
     createTextureSampler();
 }
+//glTF models can have embedded textures, so we also need a constructor that takes raw pixel data
+Texture::Texture(
+    PhysicalDevice& physicalDevice,
+    LogicalDevice& logicalDevice,
+    VkCommandPool commandPool,
+    const unsigned char* pixels,
+    int width,
+    int height,
+    int channels)
+    : m_PhysicalDevice(&physicalDevice),
+    m_LogicalDevice(&logicalDevice),
+    m_CommandPool(commandPool)
+{
+    createTextureImageFromMemory(pixels, width, height, channels);
+    createTextureSampler();
+}
 
 Texture::~Texture()
 {
@@ -230,4 +246,111 @@ void Texture::createBuffer(
     }
 
     vkBindBufferMemory(m_LogicalDevice->handle(), buffer, bufferMemory, 0);
+}
+
+void Texture::createTextureImageFromMemory(
+    const unsigned char* pixels,
+    int texWidth,
+    int texHeight,
+    int texChannels)
+{
+    std::vector<unsigned char> rgba;
+
+    const unsigned char* src = pixels;
+
+    if (texChannels == 4)
+    {
+        rgba.assign(pixels, pixels + texWidth * texHeight * 4);
+    }
+    else if (texChannels == 3)
+    {
+        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
+        for (int i = 0; i < texWidth * texHeight; ++i)
+        {
+            rgba[i * 4 + 0] = pixels[i * 3 + 0];
+            rgba[i * 4 + 1] = pixels[i * 3 + 1];
+            rgba[i * 4 + 2] = pixels[i * 3 + 2];
+            rgba[i * 4 + 3] = 255;
+        }
+    }
+    else if (texChannels == 1)
+    {
+        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
+        for (int i = 0; i < texWidth * texHeight; ++i)
+        {
+            unsigned char v = pixels[i];
+            rgba[i * 4 + 0] = v;
+            rgba[i * 4 + 1] = v;
+            rgba[i * 4 + 2] = v;
+            rgba[i * 4 + 3] = 255;
+        }
+    }
+    else
+    {
+        throw std::runtime_error("unsupported channel count in createTextureImageFromMemory");
+    }
+
+    src = rgba.data();
+
+    VkDeviceSize imageSize =
+        static_cast<VkDeviceSize>(texWidth) *
+        static_cast<VkDeviceSize>(texHeight) *
+        4;
+
+    m_Width = static_cast<uint32_t>(texWidth);
+    m_Height = static_cast<uint32_t>(texHeight);
+    m_MipLevels =
+        static_cast<uint32_t>(
+            std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
+
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
+
+    createBuffer(
+        imageSize,
+        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        stagingBuffer,
+        stagingBufferMemory);
+
+    void* data = nullptr;
+    vkMapMemory(m_LogicalDevice->handle(), stagingBufferMemory, 0, imageSize, 0, &data);
+    std::memcpy(data, src, static_cast<size_t>(imageSize));
+    vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
+
+    m_Image = Image(
+        *m_PhysicalDevice,
+        *m_LogicalDevice,
+        m_CommandPool,
+        m_Width,
+        m_Height,
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT,
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        m_MipLevels);
+
+    m_Image.transitionLayout(
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        m_MipLevels);
+
+    m_Image.copyBufferToImage(
+        stagingBuffer,
+        m_Width,
+        m_Height);
+
+    vkDestroyBuffer(m_LogicalDevice->handle(), stagingBuffer, nullptr);
+    vkFreeMemory(m_LogicalDevice->handle(), stagingBufferMemory, nullptr);
+
+    m_Image.generateMipmaps(
+        VK_FORMAT_R8G8B8A8_SRGB,
+        texWidth,
+        texHeight,
+        m_MipLevels);
 }

@@ -21,6 +21,7 @@ public:
     glm::mat4 view() const;
     glm::mat4 projection() const { return m_Projection; }
 
+	glm::vec3 GetPosition() const { return m_Position; }
 private:
     glm::vec3 m_Position{ 0.0f, 0.0f, 2.0f };
 

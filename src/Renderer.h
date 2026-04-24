@@ -17,6 +17,7 @@
 #include "CommandSystem.h"
 #include "Mesh.h"
 #include "Camera.h"
+#include "Model.h"
 
 class Renderer
 {
@@ -80,7 +81,7 @@ private:
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
     // Buffers
-    Mesh m_Mesh;
+    Model m_Model;
     std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors
