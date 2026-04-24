@@ -1,6 +1,9 @@
 # Created by https://www.toptal.com/developers/gitignore/api/games,vs,c++
 # Edit at https://www.toptal.com/developers/gitignore?templates=games,vs,c++
 
+# CMAKE
+out/
+
 ### C++ ###
 # Prerequisites
 *.d
