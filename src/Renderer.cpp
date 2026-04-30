@@ -95,8 +95,11 @@ void Renderer::drawFrame()
 
     if (scroll != 0.0f)
     {
+		const float minFov = 1.0f;
+		const float maxFov = 160.0f;
+
         m_Fov -= scroll * 2.0f;
-        m_Fov = std::clamp(m_Fov, 20.0f, 100.0f);
+        m_Fov = std::clamp(m_Fov, minFov, maxFov);
         updateProjection();
     }
 
