@@ -35,8 +35,6 @@ public:
     void updateCamera(float deltaTime);
     void updateMouseLook();
 private:
-    // --- Core creation ---
-    void createFramebuffers();
     void createDepthResources();
     void createUniformBuffers();
 
@@ -53,6 +51,8 @@ private:
     // --- Swapchain cleanup ---
     void cleanupSwapChain();
 
+    void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout);
+
 private:
     // References to external objects
     Window& m_Window;
@@ -66,9 +66,6 @@ private:
 
     // Render pipeline
     Pipeline m_Pipeline;
-
-    // Framebuffers
-    std::vector<VkFramebuffer> m_SwapChainFramebuffers;
 
     // Command system
     CommandSystem m_CommandSystem;

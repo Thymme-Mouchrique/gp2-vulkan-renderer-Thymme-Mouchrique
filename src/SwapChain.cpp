@@ -59,6 +59,11 @@ SwapChain::~SwapChain()
     destroy();
 }
 
+const std::vector<VkImage>& SwapChain::images() const
+{
+    return m_Images;
+}
+
 void SwapChain::recreate(uint32_t width, uint32_t height)
 {
     destroy();

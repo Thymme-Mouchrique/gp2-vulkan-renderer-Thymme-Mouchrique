@@ -29,6 +29,8 @@ public:
     VkExtent2D extent() const { return m_Extent; }
     const std::vector<VkImageView>& imageViews() const { return m_ImageViews; }
 
+    const std::vector<VkImage>& images() const;
+
     void recreate(uint32_t width, uint32_t height);
 private:
     const PhysicalDevice* m_PhysicalDevice = nullptr;

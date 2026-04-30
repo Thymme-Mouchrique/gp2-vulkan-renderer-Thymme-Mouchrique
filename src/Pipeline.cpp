@@ -22,7 +22,6 @@ Pipeline::Pipeline(
     const std::string& fragmentShaderPath)
     : m_LogicalDevice(&logicalDevice)
 {
-    createRenderPass(swapChain);
     createDescriptorSetLayout();
     createGraphicsPipeline(swapChain, vertexShaderPath, fragmentShaderPath);
 }
@@ -44,13 +43,11 @@ Pipeline& Pipeline::operator=(Pipeline&& other) noexcept
         cleanup();
 
         m_LogicalDevice = other.m_LogicalDevice;
-        m_RenderPass = other.m_RenderPass;
         m_DescriptorSetLayout = other.m_DescriptorSetLayout;
         m_PipelineLayout = other.m_PipelineLayout;
         m_GraphicsPipeline = other.m_GraphicsPipeline;
 
         other.m_LogicalDevice = nullptr;
-        other.m_RenderPass = VK_NULL_HANDLE;
         other.m_DescriptorSetLayout = VK_NULL_HANDLE;
         other.m_PipelineLayout = VK_NULL_HANDLE;
         other.m_GraphicsPipeline = VK_NULL_HANDLE;
@@ -62,9 +59,7 @@ Pipeline& Pipeline::operator=(Pipeline&& other) noexcept
 void Pipeline::cleanup()
 {
     if (!m_LogicalDevice)
-    {
         return;
-    }
 
     if (m_GraphicsPipeline != VK_NULL_HANDLE)
     {
@@ -83,12 +78,6 @@ void Pipeline::cleanup()
         vkDestroyDescriptorSetLayout(m_LogicalDevice->handle(), m_DescriptorSetLayout, nullptr);
         m_DescriptorSetLayout = VK_NULL_HANDLE;
     }
-
-    if (m_RenderPass != VK_NULL_HANDLE)
-    {
-        vkDestroyRenderPass(m_LogicalDevice->handle(), m_RenderPass, nullptr);
-        m_RenderPass = VK_NULL_HANDLE;
-    }
 }
 
 void Pipeline::recreate(
@@ -96,9 +85,6 @@ void Pipeline::recreate(
     const std::string& vertexShaderPath,
     const std::string& fragmentShaderPath)
 {
-    VkDescriptorSetLayout oldDescriptorSetLayout = m_DescriptorSetLayout;
-    m_DescriptorSetLayout = VK_NULL_HANDLE;
-
     if (m_GraphicsPipeline != VK_NULL_HANDLE)
     {
         vkDestroyPipeline(m_LogicalDevice->handle(), m_GraphicsPipeline, nullptr);
@@ -111,71 +97,7 @@ void Pipeline::recreate(
         m_PipelineLayout = VK_NULL_HANDLE;
     }
 
-    if (m_RenderPass != VK_NULL_HANDLE)
-    {
-        vkDestroyRenderPass(m_LogicalDevice->handle(), m_RenderPass, nullptr);
-        m_RenderPass = VK_NULL_HANDLE;
-    }
-
-    m_DescriptorSetLayout = oldDescriptorSetLayout;
-
-    createRenderPass(swapChain);
     createGraphicsPipeline(swapChain, vertexShaderPath, fragmentShaderPath);
-}
-
-void Pipeline::createRenderPass(SwapChain& swapChain)
-{
-    VkAttachmentDescription colorAttachment{};
-    colorAttachment.format = swapChain.imageFormat();
-    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-    VkAttachmentDescription depthAttachment{};
-    depthAttachment.format = VK_FORMAT_D32_SFLOAT;
-    depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-    VkAttachmentReference colorAttachmentRef{};
-    colorAttachmentRef.attachment = 0;
-    colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-    VkAttachmentReference depthAttachmentRef{};
-    depthAttachmentRef.attachment = 1;
-    depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-    VkSubpassDescription subpass{};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
-    subpass.pColorAttachments = &colorAttachmentRef;
-    subpass.pDepthStencilAttachment = &depthAttachmentRef;
-
-    std::array<VkAttachmentDescription, 2> attachments =
-    {
-        colorAttachment,
-        depthAttachment
-    };
-
-    VkRenderPassCreateInfo renderPassInfo{};
-    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    renderPassInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-    renderPassInfo.pAttachments = attachments.data();
-    renderPassInfo.subpassCount = 1;
-    renderPassInfo.pSubpasses = &subpass;
-
-    if (vkCreateRenderPass(m_LogicalDevice->handle(), &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create render pass");
-    }
 }
 
 void Pipeline::createDescriptorSetLayout()
@@ -203,7 +125,11 @@ void Pipeline::createDescriptorSetLayout()
     layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
     layoutInfo.pBindings = bindings.data();
 
-    if (vkCreateDescriptorSetLayout(m_LogicalDevice->handle(), &layoutInfo, nullptr, &m_DescriptorSetLayout) != VK_SUCCESS)
+    if (vkCreateDescriptorSetLayout(
+        m_LogicalDevice->handle(),
+        &layoutInfo,
+        nullptr,
+        &m_DescriptorSetLayout) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create descriptor set layout");
     }
@@ -245,7 +171,8 @@ void Pipeline::createGraphicsPipeline(
     vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInputInfo.vertexBindingDescriptionCount = 1;
     vertexInputInfo.pVertexBindingDescriptions = &bindingDescription;
-    vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size());
+    vertexInputInfo.vertexAttributeDescriptionCount =
+        static_cast<uint32_t>(attributeDescriptions.size());
     vertexInputInfo.pVertexAttributeDescriptions = attributeDescriptions.data();
 
     VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
@@ -279,7 +206,7 @@ void Pipeline::createGraphicsPipeline(
     rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
     rasterizer.lineWidth = 1.0f;
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
-    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; // TODO: FACING WRONG WAY LOL 
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     rasterizer.depthBiasEnable = VK_FALSE;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
@@ -316,8 +243,14 @@ void Pipeline::createGraphicsPipeline(
     pipelineLayoutInfo.pushConstantRangeCount = 1;
     pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
 
-    if (vkCreatePipelineLayout(m_LogicalDevice->handle(), &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS)
+    if (vkCreatePipelineLayout(
+        m_LogicalDevice->handle(),
+        &pipelineLayoutInfo,
+        nullptr,
+        &m_PipelineLayout) != VK_SUCCESS)
     {
+        vkDestroyShaderModule(m_LogicalDevice->handle(), fragShaderModule, nullptr);
+        vkDestroyShaderModule(m_LogicalDevice->handle(), vertShaderModule, nullptr);
         throw std::runtime_error("failed to create pipeline layout");
     }
 
@@ -329,8 +262,19 @@ void Pipeline::createGraphicsPipeline(
     depthStencil.depthBoundsTestEnable = VK_FALSE;
     depthStencil.stencilTestEnable = VK_FALSE;
 
+    VkFormat colorFormat = swapChain.imageFormat();
+    VkFormat depthFormat = VK_FORMAT_D32_SFLOAT;
+
+    VkPipelineRenderingCreateInfo renderingInfo{};
+    renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    renderingInfo.colorAttachmentCount = 1;
+    renderingInfo.pColorAttachmentFormats = &colorFormat;
+    renderingInfo.depthAttachmentFormat = depthFormat;
+    renderingInfo.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
+
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.pNext = &renderingInfo;
     pipelineInfo.stageCount = 2;
     pipelineInfo.pStages = shaderStages;
     pipelineInfo.pVertexInputState = &vertexInputInfo;
@@ -341,12 +285,18 @@ void Pipeline::createGraphicsPipeline(
     pipelineInfo.pDepthStencilState = &depthStencil;
     pipelineInfo.pColorBlendState = &colorBlending;
     pipelineInfo.layout = m_PipelineLayout;
-    pipelineInfo.renderPass = m_RenderPass;
+    pipelineInfo.renderPass = VK_NULL_HANDLE;
     pipelineInfo.subpass = 0;
     pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
     pipelineInfo.basePipelineIndex = -1;
 
-    if (vkCreateGraphicsPipelines(m_LogicalDevice->handle(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
+    if (vkCreateGraphicsPipelines(
+        m_LogicalDevice->handle(),
+        VK_NULL_HANDLE,
+        1,
+        &pipelineInfo,
+        nullptr,
+        &m_GraphicsPipeline) != VK_SUCCESS)
     {
         vkDestroyShaderModule(m_LogicalDevice->handle(), fragShaderModule, nullptr);
         vkDestroyShaderModule(m_LogicalDevice->handle(), vertShaderModule, nullptr);
@@ -362,9 +312,7 @@ std::vector<char> Pipeline::readFile(const std::string& filename)
     std::ifstream file(filename, std::ios::ate | std::ios::binary);
 
     if (!file.is_open())
-    {
         throw std::runtime_error("failed to open file: " + filename);
-    }
 
     const size_t fileSize = static_cast<size_t>(file.tellg());
     std::vector<char> buffer(fileSize);
@@ -384,7 +332,12 @@ VkShaderModule Pipeline::createShaderModule(const std::vector<char>& code)
     createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
 
     VkShaderModule shaderModule = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(m_LogicalDevice->handle(), &createInfo, nullptr, &shaderModule) != VK_SUCCESS)
+
+    if (vkCreateShaderModule(
+        m_LogicalDevice->handle(),
+        &createInfo,
+        nullptr,
+        &shaderModule) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create shader module");
     }

@@ -29,21 +29,7 @@ struct PushConstantData
     float scale = 1.0f;
     int textureIndex = 0;
 };
-//
-//const std::vector<Vertex> g_Vertices =
-//{
-//    { { 0.0f, -0.5f }, {1,0,0}, {0.5f, 1.0f} },
-//    { { 0.5f,  0.5f }, {0,1,0}, {1.0f, 0.0f} },
-//    { {-0.5f,  0.5f }, {0,0,1}, {0.0f, 0.0f} }
-//};
-//
-//const std::vector<uint32_t> g_Indices =
-//{
-//    0, 1, 2
-//};
-// ------------------------------------------------------------
-// Constructor
-// ------------------------------------------------------------
+
 Renderer::Renderer(Window& window,
     Instance& instance,
     PhysicalDevice& physicalDevice,
@@ -70,8 +56,6 @@ Renderer::Renderer(Window& window,
         "shaders/vert.spv",
         "shaders/frag.spv"
     );
-
-    createFramebuffers();
 
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
@@ -111,39 +95,48 @@ Renderer::Renderer(Window& window,
 
     m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT);
 }
-
-// ------------------------------------------------------------
-// Frame rendering
-// ------------------------------------------------------------
 void Renderer::drawFrame()
 {
     VkFence inFlightFence = m_SyncObjects.inFlightFence(m_CurrentFrame);
 
-    vkWaitForFences(m_LogicalDevice.handle(), 1, &inFlightFence, VK_TRUE, UINT64_MAX);
+    vkWaitForFences(
+        m_LogicalDevice.handle(),
+        1,
+        &inFlightFence,
+        VK_TRUE,
+        UINT64_MAX
+    );
 
     uint32_t imageIndex = 0;
+
     VkResult result = vkAcquireNextImageKHR(
         m_LogicalDevice.handle(),
         m_SwapChain.handle(),
         UINT64_MAX,
         m_SyncObjects.imageAvailable(m_CurrentFrame),
         VK_NULL_HANDLE,
-        &imageIndex);
+        &imageIndex
+    );
 
     if (result == VK_ERROR_OUT_OF_DATE_KHR)
     {
         recreateSwapChain();
         return;
     }
-    else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
     {
         throw std::runtime_error("failed to acquire swap chain image");
     }
 
-    vkResetFences(m_LogicalDevice.handle(), 1,
-        &inFlightFence);
+    vkResetFences(
+        m_LogicalDevice.handle(),
+        1,
+        &inFlightFence
+    );
 
     VkCommandBuffer commandBuffer = m_CommandSystem.buffer(m_CurrentFrame);
+
     vkResetCommandBuffer(commandBuffer, 0);
 
     float currentTime = static_cast<float>(glfwGetTime());
@@ -152,51 +145,71 @@ void Renderer::drawFrame()
 
     updateMouseLook();
     updateCamera(deltaTime);
-   
+
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
     recordCommandBuffer(commandBuffer, imageIndex);
 
-    VkSemaphore waitSemaphores[] = {
-        m_SyncObjects.imageAvailable(m_CurrentFrame)
-    };
-    VkPipelineStageFlags waitStages[] = {
-        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
-    };
-    VkSemaphore signalSemaphores[] = {
-        m_SyncObjects.renderFinished(m_CurrentFrame)
-    };
+    VkSemaphoreSubmitInfo waitSemaphoreInfo{};
+    waitSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    waitSemaphoreInfo.semaphore = m_SyncObjects.imageAvailable(m_CurrentFrame);
+    waitSemaphoreInfo.value = 0;
+    waitSemaphoreInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    waitSemaphoreInfo.deviceIndex = 0;
 
-    VkSubmitInfo submitInfo{};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.waitSemaphoreCount = 1;
-    submitInfo.pWaitSemaphores = waitSemaphores;
-    submitInfo.pWaitDstStageMask = waitStages;
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &commandBuffer;
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores = signalSemaphores;
+    VkCommandBufferSubmitInfo commandBufferInfo{};
+    commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+    commandBufferInfo.commandBuffer = commandBuffer;
+    commandBufferInfo.deviceMask = 0;
 
-    if (vkQueueSubmit(m_LogicalDevice.graphicsQueue(),
-        1, &submitInfo,
+    VkSemaphoreSubmitInfo signalSemaphoreInfo{};
+    signalSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    signalSemaphoreInfo.semaphore = m_SyncObjects.renderFinished(m_CurrentFrame);
+    signalSemaphoreInfo.value = 0;
+    signalSemaphoreInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
+    signalSemaphoreInfo.deviceIndex = 0;
+
+    VkSubmitInfo2 submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+    submitInfo.waitSemaphoreInfoCount = 1;
+    submitInfo.pWaitSemaphoreInfos = &waitSemaphoreInfo;
+    submitInfo.commandBufferInfoCount = 1;
+    submitInfo.pCommandBufferInfos = &commandBufferInfo;
+    submitInfo.signalSemaphoreInfoCount = 1;
+    submitInfo.pSignalSemaphoreInfos = &signalSemaphoreInfo;
+
+    if (vkQueueSubmit2(
+        m_LogicalDevice.graphicsQueue(),
+        1,
+        &submitInfo,
         inFlightFence) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to submit draw command buffer");
     }
 
+    VkSemaphore presentWaitSemaphores[] =
+    {
+        m_SyncObjects.renderFinished(m_CurrentFrame)
+    };
+
+    VkSwapchainKHR swapChains[] =
+    {
+        m_SwapChain.handle()
+    };
+
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores = signalSemaphores;
-
-    VkSwapchainKHR swapChains[] = { m_SwapChain.handle() };
+    presentInfo.pWaitSemaphores = presentWaitSemaphores;
     presentInfo.swapchainCount = 1;
     presentInfo.pSwapchains = swapChains;
     presentInfo.pImageIndices = &imageIndex;
 
-    result = vkQueuePresentKHR(m_LogicalDevice.presentQueue(), &presentInfo);
+    result = vkQueuePresentKHR(
+        m_LogicalDevice.presentQueue(),
+        &presentInfo
+    );
 
-    if (result == VK_ERROR_OUT_OF_DATE_KHR ||
-        result == VK_SUBOPTIMAL_KHR)
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
     {
         recreateSwapChain();
     }
@@ -208,9 +221,6 @@ void Renderer::drawFrame()
     m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
-// ------------------------------------------------------------
-// Swapchain recreation
-// ------------------------------------------------------------
 void Renderer::recreateSwapChain()
 {
     int width = 0, height = 0;
@@ -242,8 +252,6 @@ void Renderer::recreateSwapChain()
         "shaders/vert.spv",
         "shaders/frag.spv"
     );
-
-    createFramebuffers();
 
     m_DescriptorManager.recreate(
         m_Pipeline.descriptorSetLayout(),
@@ -353,43 +361,7 @@ void Renderer::cleanup()
 // ------------------------------------------------------------
 void Renderer::cleanupSwapChain()
 {
-    for (auto fb : m_SwapChainFramebuffers)
-    {
-        if (fb != VK_NULL_HANDLE)
-            vkDestroyFramebuffer(m_LogicalDevice.handle(), fb, nullptr);
-    }
-    m_SwapChainFramebuffers.clear();
-
-    // depth cleanup
     m_DepthImage.reset();
-}
-
-void Renderer::createFramebuffers()
-{
-    m_SwapChainFramebuffers.resize(m_SwapChain.imageViews().size());
-
-    for (size_t i = 0; i < m_SwapChain.imageViews().size(); i++)
-    {
-        std::array<VkImageView, 2> attachments =
-        {
-            m_SwapChain.imageViews()[i],
-            m_DepthImage->view()
-        };
-
-        VkFramebufferCreateInfo framebufferInfo{};
-        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferInfo.renderPass = m_Pipeline.renderPass();
-        framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-        framebufferInfo.pAttachments = attachments.data();
-        framebufferInfo.width = m_SwapChain.extent().width;
-        framebufferInfo.height = m_SwapChain.extent().height;
-        framebufferInfo.layers = 1;
-
-        if (vkCreateFramebuffer(m_LogicalDevice.handle(), &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create framebuffer!");
-        }
-    }
 }
 
 void Renderer::createDepthResources()
@@ -486,21 +458,45 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         throw std::runtime_error("failed to begin recording command buffer!");
     }
 
-    VkRenderPassBeginInfo renderPassInfo{};
-    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderPassInfo.renderPass = m_Pipeline.renderPass();
-    renderPassInfo.framebuffer = m_SwapChainFramebuffers[imageIndex];
-    renderPassInfo.renderArea.offset = { 0, 0 };
-    renderPassInfo.renderArea.extent = m_SwapChain.extent();
+    VkRenderingAttachmentInfo colorAttachment{};
+    colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    colorAttachment.imageView = m_SwapChain.imageViews()[imageIndex];
+    colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
 
-    std::array<VkClearValue, 2> clearValues{};
-    clearValues[0].color = { {0.0f, 0.0f, 0.0f, 1.0f} };
-    clearValues[1].depthStencil = { 1.0f, 0 };
+    VkClearValue clearColor{};
+    clearColor.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
+    colorAttachment.clearValue = clearColor;
 
-    renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
-    renderPassInfo.pClearValues = clearValues.data();
+    VkRenderingAttachmentInfo depthAttachment{};
+    depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depthAttachment.imageView = m_DepthImage->view();
+    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
 
-    vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+    VkClearValue clearDepth{};
+    clearDepth.depthStencil = { 1.0f, 0 };
+    depthAttachment.clearValue = clearDepth;
+
+    VkRenderingInfo renderingInfo{};
+    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    renderingInfo.renderArea.offset = { 0, 0 };
+    renderingInfo.renderArea.extent = m_SwapChain.extent();
+    renderingInfo.layerCount = 1;
+    renderingInfo.colorAttachmentCount = 1;
+    renderingInfo.pColorAttachments = &colorAttachment;
+    renderingInfo.pDepthAttachment = &depthAttachment;
+
+    transitionSwapChainImage(
+        commandBuffer,
+        imageIndex,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+    );
+
+    vkCmdBeginRendering(commandBuffer, &renderingInfo);
 
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline.handle());
 
@@ -518,8 +514,15 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         nullptr);
 
     m_Model.draw(commandBuffer, m_Pipeline.layout());
-    vkCmdEndRenderPass(commandBuffer);
-
+    
+    vkCmdEndRendering(commandBuffer);
+    
+    transitionSwapChainImage(
+        commandBuffer,
+        imageIndex,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+    );
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to record command buffer!");
@@ -535,4 +538,53 @@ void Renderer::updateUniformBuffer(uint32_t currentImage)
     ubo.proj = m_Camera.projection();
 
     m_UniformBuffers[currentImage].write(&ubo, sizeof(ubo));
+}
+
+void Renderer::transitionSwapChainImage(
+    VkCommandBuffer commandBuffer,
+    uint32_t imageIndex,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout)
+{
+    VkImageMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = m_SwapChain.images()[imageIndex];
+
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.srcAccessMask = VK_ACCESS_2_NONE;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.dstAccessMask = VK_ACCESS_2_NONE;
+    }
+    else
+    {
+        throw std::runtime_error("unsupported swapchain image transition");
+    }
+
+    VkDependencyInfo dependencyInfo{};
+    dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependencyInfo.imageMemoryBarrierCount = 1;
+    dependencyInfo.pImageMemoryBarriers = &barrier;
+
+    vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
 }
