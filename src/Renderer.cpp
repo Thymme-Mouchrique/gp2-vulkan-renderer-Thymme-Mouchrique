@@ -280,6 +280,7 @@ void Renderer::updateCamera(float deltaTime)
         forward.x
     };
 
+    // TODO: generalised input handler? this is bs
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_W) == GLFW_PRESS)
         position += forward * speed * deltaTime;
 
@@ -291,13 +292,23 @@ void Renderer::updateCamera(float deltaTime)
 
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
         position -= right * speed * deltaTime;
+
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_E) == GLFW_PRESS)
         position.y += speed * deltaTime;
 
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
         position.y -= speed * deltaTime;
 
+	// TODO: this should be handled somewhere else, but since there is no system in place for the moment, im putting it here
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    {
+        glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    }
 
+    if (glfwGetMouseButton(m_Window.handle(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+    {
+        glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    }
 
     m_Camera.setPosition(position);
 }
