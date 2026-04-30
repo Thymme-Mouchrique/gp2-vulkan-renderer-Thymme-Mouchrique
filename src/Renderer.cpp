@@ -15,7 +15,6 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 
 struct UniformBufferObject
 {
@@ -76,12 +75,7 @@ Renderer::Renderer(Window& window,
     //TODO: these values should be based on the camera object because now you have to set them twice (in the swapchain too)
     m_Camera.setPosition({ 10.0f, 1.5f, 0.f });
     m_Camera.setRotation(0.0f, -glm::pi<float>());
-    m_Camera.setPerspective(
-        glm::radians(60.f),
-        static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
-        0.1f,
-        10000.0f
-    );
+    updateProjection();
 
     createUniformBuffers();
     
@@ -97,6 +91,15 @@ Renderer::Renderer(Window& window,
 }
 void Renderer::drawFrame()
 {
+    float scroll = m_Window.consumeScrollOffsetY();
+
+    if (scroll != 0.0f)
+    {
+        m_Fov -= scroll * 2.0f;
+        m_Fov = std::clamp(m_Fov, 20.0f, 100.0f);
+        updateProjection();
+    }
+
     VkFence inFlightFence = m_SyncObjects.inFlightFence(m_CurrentFrame);
 
     vkWaitForFences(
@@ -238,12 +241,7 @@ void Renderer::recreateSwapChain()
 
     m_SwapChain.recreate(width, height);
 
-    m_Camera.setPerspective(
-        glm::radians(60.f),
-        static_cast<float>(m_SwapChain.extent().width) / m_SwapChain.extent().height,
-        0.1f,
-        10000.0f
-    );
+    updateProjection();
 
     createDepthResources();
 
@@ -299,6 +297,8 @@ void Renderer::updateCamera(float deltaTime)
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
         position.y -= speed * deltaTime;
 
+
+
     m_Camera.setPosition(position);
 }
 void Renderer::updateMouseLook()
@@ -334,6 +334,18 @@ void Renderer::updateMouseLook()
 
     m_Camera.setRotation(pitch, yaw);
 }
+
+void Renderer::updateProjection()
+{
+    m_Camera.setPerspective(
+        glm::radians(m_Fov),
+        static_cast<float>(m_SwapChain.extent().width) /
+        static_cast<float>(m_SwapChain.extent().height),
+        0.1f,
+        10000.0f
+    );
+}
+
 // ------------------------------------------------------------
 // Cleanup
 // ------------------------------------------------------------

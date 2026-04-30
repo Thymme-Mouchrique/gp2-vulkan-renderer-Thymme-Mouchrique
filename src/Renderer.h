@@ -92,6 +92,11 @@ private:
 
     // cam
     Camera m_Camera;
+    
+    float m_Fov = 60.0f;
+
+    void updateProjection();
+
     float m_LastFrameTime = 0.0f;
 
     bool m_FirstMouse = true;

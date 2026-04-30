@@ -14,6 +14,7 @@ public:
 
     bool shouldClose() const;
     void pollEvents();
+    float consumeScrollOffsetY();
     bool framebufferResized = false;
 
 private:
@@ -21,5 +22,8 @@ private:
     uint32_t m_Width = 0;
     uint32_t m_Height = 0;
 
+    float scrollOffsetY = 0.0f;
+
+    static void scrollCallback(GLFWwindow* window, double xOffset, double yOffset);
     static void framebufferResizeCallback(GLFWwindow* window, int width, int height);
 };
