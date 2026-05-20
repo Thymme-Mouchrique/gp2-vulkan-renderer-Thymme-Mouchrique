@@ -13,5 +13,12 @@ layout(location = 0) out vec4 outColor;
 
 void main()
 {
-    outColor = texture(textures[pushData.textureIndex], fragUV);
+    vec4 albedo = texture(textures[pushData.textureIndex], fragUV);
+
+    if (albedo.a < 0.5)
+    {
+        discard;
+    }
+
+    outColor = albedo;
 }
