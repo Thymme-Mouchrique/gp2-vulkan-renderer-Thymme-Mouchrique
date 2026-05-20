@@ -9,6 +9,7 @@
 #include "LogicalDevice.h"
 #include "PhysicalDevice.h"
 #include "Vertex.h"
+#include "VulkanAllocator.h"
 
 class Mesh
 {
@@ -16,8 +17,7 @@ public:
     Mesh() = default;
 
     Mesh(
-        PhysicalDevice& physicalDevice,
-        LogicalDevice& logicalDevice,
+        VulkanAllocator& allocator,
         const std::vector<Vertex>& vertices,
         const std::vector<uint32_t>& indices);
 
@@ -36,13 +36,11 @@ public:
 
 private:
     void createVertexBuffer(
-        PhysicalDevice& physicalDevice,
-        LogicalDevice& logicalDevice,
+        VulkanAllocator& allocator,
         const std::vector<Vertex>& vertices);
 
     void createIndexBuffer(
-        PhysicalDevice& physicalDevice,
-        LogicalDevice& logicalDevice,
+        VulkanAllocator& allocator,
         const std::vector<uint32_t>& indices);
 
 private:

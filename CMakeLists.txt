@@ -38,8 +38,13 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/syoyo/tinygltf.git
     GIT_TAG v2.9.6
 )
+FetchContent_Declare(
+    vma
+    GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
+    GIT_TAG v3.1.0
+)
 
-FetchContent_MakeAvailable(glfw glm tinygltf)
+FetchContent_MakeAvailable(glfw glm tinygltf vma)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
@@ -96,10 +101,11 @@ add_executable(${PROJECT_NAME}
 
     src/Model.h
     src/Model.cpp
-)
+ "src/VulkanAllocator.h" "src/VulkanAllocator.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
+    ${vma_SOURCE_DIR}/include
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE

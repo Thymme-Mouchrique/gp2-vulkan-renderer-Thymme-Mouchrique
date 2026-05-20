@@ -3,8 +3,7 @@
 #include <stdexcept>
 
 Mesh::Mesh(
-    PhysicalDevice& physicalDevice,
-    LogicalDevice& logicalDevice,
+    VulkanAllocator& allocator,
     const std::vector<Vertex>& vertices,
     const std::vector<uint32_t>& indices)
 {
@@ -18,42 +17,42 @@ Mesh::Mesh(
         throw std::runtime_error("mesh has no indices");
     }
 
-    createVertexBuffer(physicalDevice, logicalDevice, vertices);
-    createIndexBuffer(physicalDevice, logicalDevice, indices);
+    createVertexBuffer(allocator, vertices);
+    createIndexBuffer(allocator, indices);
 
     m_IndexCount = static_cast<uint32_t>(indices.size());
 }
 
 void Mesh::createVertexBuffer(
-    PhysicalDevice& physicalDevice,
-    LogicalDevice& logicalDevice,
+    VulkanAllocator& allocator,
     const std::vector<Vertex>& vertices)
 {
     VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
 
     m_VertexBuffer = Buffer(
-        physicalDevice,
-        logicalDevice,
+        allocator,
         bufferSize,
         VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        VMA_MEMORY_USAGE_AUTO,
+        VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+        VMA_ALLOCATION_CREATE_MAPPED_BIT);
 
     m_VertexBuffer.write(vertices.data(), bufferSize);
 }
 
 void Mesh::createIndexBuffer(
-    PhysicalDevice& physicalDevice,
-    LogicalDevice& logicalDevice,
+    VulkanAllocator& allocator,
     const std::vector<uint32_t>& indices)
 {
     VkDeviceSize bufferSize = sizeof(indices[0]) * indices.size();
 
     m_IndexBuffer = Buffer(
-        physicalDevice,
-        logicalDevice,
+        allocator,
         bufferSize,
         VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        VMA_MEMORY_USAGE_AUTO,
+        VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+        VMA_ALLOCATION_CREATE_MAPPED_BIT);
 
     m_IndexBuffer.write(indices.data(), bufferSize);
 }

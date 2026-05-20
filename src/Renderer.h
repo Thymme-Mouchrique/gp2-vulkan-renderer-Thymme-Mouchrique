@@ -18,6 +18,7 @@
 #include "Mesh.h"
 #include "Camera.h"
 #include "Model.h"
+#include "VulkanAllocator.h"
 
 class Renderer
 {
@@ -76,6 +77,9 @@ private:
     // idk what to call this
     size_t m_CurrentFrame = 0;
     const int MAX_FRAMES_IN_FLIGHT = 2;
+
+    // Allocators
+	VulkanAllocator m_Allocator;
 
     // Buffers
     std::vector<Model> m_Models;

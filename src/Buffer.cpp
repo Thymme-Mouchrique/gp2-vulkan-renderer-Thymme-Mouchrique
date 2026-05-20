@@ -5,13 +5,12 @@
 #include <utility>
 
 Buffer::Buffer(
-    PhysicalDevice& physicalDevice,
-    LogicalDevice& logicalDevice,
+    VulkanAllocator& allocator,
     VkDeviceSize size,
     VkBufferUsageFlags usage,
-    VkMemoryPropertyFlags properties)
-    : m_PhysicalDevice(&physicalDevice),
-    m_LogicalDevice(&logicalDevice),
+    VmaMemoryUsage memoryUsage,
+    VmaAllocationCreateFlags allocationFlags)
+    : m_Allocator(&allocator),
     m_Size(size)
 {
     VkBufferCreateInfo bufferInfo{};
@@ -20,25 +19,20 @@ Buffer::Buffer(
     bufferInfo.usage = usage;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(m_LogicalDevice->handle(), &bufferInfo, nullptr, &m_Buffer) != VK_SUCCESS)
+    VmaAllocationCreateInfo allocationInfo{};
+    allocationInfo.usage = memoryUsage;
+    allocationInfo.flags = allocationFlags;
+
+    if (vmaCreateBuffer(
+        m_Allocator->handle(),
+        &bufferInfo,
+        &allocationInfo,
+        &m_Buffer,
+        &m_Allocation,
+        nullptr) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create buffer");
+        throw std::runtime_error("failed to create VMA buffer");
     }
-
-    VkMemoryRequirements memRequirements{};
-    vkGetBufferMemoryRequirements(m_LogicalDevice->handle(), m_Buffer, &memRequirements);
-
-    VkMemoryAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocInfo.allocationSize = memRequirements.size;
-    allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
-
-    if (vkAllocateMemory(m_LogicalDevice->handle(), &allocInfo, nullptr, &m_Memory) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to allocate buffer memory");
-    }
-
-    vkBindBufferMemory(m_LogicalDevice->handle(), m_Buffer, m_Memory, 0);
 }
 
 Buffer::~Buffer()
@@ -57,17 +51,15 @@ Buffer& Buffer::operator=(Buffer&& other) noexcept
     {
         cleanup();
 
-        m_PhysicalDevice = other.m_PhysicalDevice;
-        m_LogicalDevice = other.m_LogicalDevice;
+        m_Allocator = other.m_Allocator;
         m_Buffer = other.m_Buffer;
-        m_Memory = other.m_Memory;
+        m_Allocation = other.m_Allocation;
         m_Size = other.m_Size;
         m_MappedData = other.m_MappedData;
 
-        other.m_PhysicalDevice = nullptr;
-        other.m_LogicalDevice = nullptr;
+        other.m_Allocator = nullptr;
         other.m_Buffer = VK_NULL_HANDLE;
-        other.m_Memory = VK_NULL_HANDLE;
+        other.m_Allocation = VK_NULL_HANDLE;
         other.m_Size = 0;
         other.m_MappedData = nullptr;
     }
@@ -77,44 +69,27 @@ Buffer& Buffer::operator=(Buffer&& other) noexcept
 
 void Buffer::cleanup()
 {
-    if (!m_LogicalDevice)
+    if (!m_Allocator)
     {
         return;
     }
 
     if (m_MappedData)
     {
-        vkUnmapMemory(m_LogicalDevice->handle(), m_Memory);
+        vmaUnmapMemory(m_Allocator->handle(), m_Allocation);
         m_MappedData = nullptr;
     }
 
     if (m_Buffer != VK_NULL_HANDLE)
     {
-        vkDestroyBuffer(m_LogicalDevice->handle(), m_Buffer, nullptr);
+        vmaDestroyBuffer(
+            m_Allocator->handle(),
+            m_Buffer,
+            m_Allocation);
+
         m_Buffer = VK_NULL_HANDLE;
+        m_Allocation = VK_NULL_HANDLE;
     }
-
-    if (m_Memory != VK_NULL_HANDLE)
-    {
-        vkFreeMemory(m_LogicalDevice->handle(), m_Memory, nullptr);
-        m_Memory = VK_NULL_HANDLE;
-    }
-}
-
-uint32_t Buffer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const
-{
-    VkPhysicalDeviceMemoryProperties memProperties{};
-    vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice->handle(), &memProperties);
-
-    for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
-    {
-        if ((typeFilter & (1u << i)) &&
-            (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-        {
-            return i;
-        }
-    }
-    throw std::runtime_error("failed to find suitable buffer memory type");
 }
 
 void Buffer::map()
@@ -124,9 +99,12 @@ void Buffer::map()
         return;
     }
 
-    if (vkMapMemory(m_LogicalDevice->handle(), m_Memory, 0, m_Size, 0, &m_MappedData) != VK_SUCCESS)
+    if (vmaMapMemory(
+        m_Allocator->handle(),
+        m_Allocation,
+        &m_MappedData) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to map buffer memory");
+        throw std::runtime_error("failed to map VMA buffer memory");
     }
 }
 
@@ -135,15 +113,16 @@ void Buffer::unmap()
     if (!m_MappedData)
     {
         return;
-
     }
 
-    vkUnmapMemory(m_LogicalDevice->handle(), m_Memory);
+    vmaUnmapMemory(m_Allocator->handle(), m_Allocation);
     m_MappedData = nullptr;
 }
 
-// is this ok???? memcpy scares me...
-void Buffer::write(const void* data, VkDeviceSize size, VkDeviceSize offset)
+void Buffer::write(
+    const void* data,
+    VkDeviceSize size,
+    VkDeviceSize offset)
 {
     if (!m_MappedData)
     {

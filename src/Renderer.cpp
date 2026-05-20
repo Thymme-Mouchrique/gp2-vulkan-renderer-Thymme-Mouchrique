@@ -8,8 +8,10 @@
 #include <cmath>
 #include <fstream>
 #include <algorithm>
-#include "Vertex.h"
 #include <iostream>
+
+#include "Vertex.h"
+
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
@@ -29,7 +31,8 @@ struct PushConstantData
     int textureIndex = 0;
 };
 
-Renderer::Renderer(Window& window,
+Renderer::Renderer(
+    Window& window,
     Instance& instance,
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
@@ -39,36 +42,43 @@ Renderer::Renderer(Window& window,
     m_PhysicalDevice(physicalDevice),
     m_LogicalDevice(logicalDevice),
     m_Surface(surface),
-    m_SwapChain(physicalDevice, logicalDevice, surface,
-        window.width(), window.height())
+    m_SwapChain(
+        physicalDevice,
+        logicalDevice,
+        surface,
+        window.width(),
+        window.height())
 {
     m_CommandSystem = CommandSystem(
         m_LogicalDevice,
         m_PhysicalDevice,
-        MAX_FRAMES_IN_FLIGHT
-    );
+        MAX_FRAMES_IN_FLIGHT);
+
+    m_Allocator = VulkanAllocator(
+        m_Instance.handle(),
+        m_PhysicalDevice,
+        m_LogicalDevice);
+
     createDepthResources();
 
     m_Pipeline = Pipeline(
         m_LogicalDevice,
         m_SwapChain,
         std::string(SHADER_DIR) + "/vert.spv",
-        std::string(SHADER_DIR) + "/frag.spv"
-    );
+        std::string(SHADER_DIR) + "/frag.spv");
 
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem,
-        std::string(TEXTURE_DIR) + "/texture.jpg"
-    );
+        std::string(TEXTURE_DIR) + "/texture.jpg");
 
     m_Models.emplace_back(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem,
-        std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf"
-    );
+        m_Allocator,
+        std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf");
 
     m_TextureRefs.clear();
 
@@ -82,31 +92,33 @@ Renderer::Renderer(Window& window,
             refs.end());
     }
 
-    //TODO: these values should be based on the camera object because now you have to set them twice (in the swapchain too)
-    m_Camera.setPosition({ 10.0f, 1.5f, 0.f });
+    m_Camera.setPosition({ 10.0f, 1.5f, 0.0f });
     m_Camera.setRotation(0.0f, -glm::pi<float>());
     updateProjection();
 
     createUniformBuffers();
-    
+
     m_DescriptorManager = DescriptorManager(
         m_LogicalDevice,
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
         m_TextureRefs,
-        MAX_FRAMES_IN_FLIGHT
-    );
+        MAX_FRAMES_IN_FLIGHT);
 
-    m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT, m_SwapChain.imageCount());
+    m_SyncObjects = SyncObjects(
+        m_LogicalDevice,
+        MAX_FRAMES_IN_FLIGHT,
+        m_SwapChain.imageCount());
 }
+
 void Renderer::drawFrame()
 {
     float scroll = m_Window.consumeScrollOffsetY();
 
     if (scroll != 0.0f)
     {
-		const float minFov = 1.0f;
-		const float maxFov = 160.0f;
+        const float minFov = 1.0f;
+        const float maxFov = 160.0f;
 
         m_Fov -= scroll * 2.0f;
         m_Fov = std::clamp(m_Fov, minFov, maxFov);
@@ -120,8 +132,7 @@ void Renderer::drawFrame()
         1,
         &inFlightFence,
         VK_TRUE,
-        UINT64_MAX
-    );
+        UINT64_MAX);
 
     uint32_t imageIndex = 0;
 
@@ -131,8 +142,7 @@ void Renderer::drawFrame()
         UINT64_MAX,
         m_SyncObjects.imageAvailable(m_CurrentFrame),
         VK_NULL_HANDLE,
-        &imageIndex
-    );
+        &imageIndex);
 
     if (result == VK_ERROR_OUT_OF_DATE_KHR)
     {
@@ -148,8 +158,7 @@ void Renderer::drawFrame()
     vkResetFences(
         m_LogicalDevice.handle(),
         1,
-        &inFlightFence
-    );
+        &inFlightFence);
 
     VkCommandBuffer commandBuffer = m_CommandSystem.buffer(m_CurrentFrame);
 
@@ -222,8 +231,7 @@ void Renderer::drawFrame()
 
     result = vkQueuePresentKHR(
         m_LogicalDevice.presentQueue(),
-        &presentInfo
-    );
+        &presentInfo);
 
     if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
     {
@@ -239,7 +247,9 @@ void Renderer::drawFrame()
 
 void Renderer::recreateSwapChain()
 {
-    int width = 0, height = 0;
+    int width = 0;
+    int height = 0;
+
     glfwGetFramebufferSize(m_Window.handle(), &width, &height);
 
     while (width == 0 || height == 0)
@@ -260,79 +270,100 @@ void Renderer::recreateSwapChain()
 
     m_Pipeline.recreate(
         m_SwapChain,
-        "shaders/vert.spv",
-        "shaders/frag.spv"
-    );
+        std::string(SHADER_DIR) + "/vert.spv",
+        std::string(SHADER_DIR) + "/frag.spv");
 
     m_DescriptorManager.recreate(
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
         m_TextureRefs,
-        MAX_FRAMES_IN_FLIGHT
-    );
+        MAX_FRAMES_IN_FLIGHT);
 }
 
-// camera mov
 void Renderer::updateCamera(float deltaTime)
 {
-    const float speed = 5.f;
+    const float speed = 5.0f;
 
     glm::vec3 position = m_Camera.position();
 
     float yaw = m_Camera.yaw();
 
-    glm::vec3 forward{
+    glm::vec3 forward
+    {
         std::cos(yaw),
         0.0f,
         std::sin(yaw)
     };
 
-    glm::vec3 right{
+    glm::vec3 right
+    {
         -forward.z,
         0.0f,
         forward.x
     };
 
-    // TODO: generalised input handler? this is bs
     if (glfwGetKey(m_Window.handle(), GLFW_KEY_W) == GLFW_PRESS)
-        position += forward * speed * deltaTime;
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_S) == GLFW_PRESS)
-        position -= forward * speed * deltaTime;
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_D) == GLFW_PRESS)
-        position += right * speed * deltaTime;
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
-        position -= right * speed * deltaTime;
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_E) == GLFW_PRESS)
-        position.y += speed * deltaTime;
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
-        position.y -= speed * deltaTime;
-
-	// TODO: this should be handled somewhere else, but since there is no system in place for the moment, im putting it here
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
     {
-        glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        position += forward * speed * deltaTime;
     }
 
-    const int focused = glfwGetWindowAttrib(m_Window.handle(), GLFW_FOCUSED);
-    const int hovered = glfwGetWindowAttrib(m_Window.handle(), GLFW_HOVERED);
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_S) == GLFW_PRESS)
+    {
+        position -= forward * speed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_D) == GLFW_PRESS)
+    {
+        position += right * speed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
+    {
+        position -= right * speed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_E) == GLFW_PRESS)
+    {
+        position.y += speed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
+    {
+        position.y -= speed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    {
+        glfwSetInputMode(
+            m_Window.handle(),
+            GLFW_CURSOR,
+            GLFW_CURSOR_NORMAL);
+    }
+
+    const int focused =
+        glfwGetWindowAttrib(m_Window.handle(), GLFW_FOCUSED);
+
+    const int hovered =
+        glfwGetWindowAttrib(m_Window.handle(), GLFW_HOVERED);
 
     if (focused &&
         hovered &&
         glfwGetMouseButton(m_Window.handle(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
     {
-        glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        glfwSetInputMode(
+            m_Window.handle(),
+            GLFW_CURSOR,
+            GLFW_CURSOR_DISABLED);
     }
 
     m_Camera.setPosition(position);
 }
+
 void Renderer::updateMouseLook()
 {
-    double mouseX, mouseY;
+    double mouseX = 0.0;
+    double mouseY = 0.0;
+
     glfwGetCursorPos(m_Window.handle(), &mouseX, &mouseY);
 
     if (m_FirstMouse)
@@ -358,8 +389,15 @@ void Renderer::updateMouseLook()
 
     const float limit = 1.55f;
 
-    if (pitch > limit) pitch = limit;
-    if (pitch < -limit) pitch = -limit;
+    if (pitch > limit)
+    {
+        pitch = limit;
+    }
+
+    if (pitch < -limit)
+    {
+        pitch = -limit;
+    }
 
     m_Camera.setRotation(pitch, yaw);
 }
@@ -371,13 +409,9 @@ void Renderer::updateProjection()
         static_cast<float>(m_SwapChain.extent().width) /
         static_cast<float>(m_SwapChain.extent().height),
         0.1f,
-        10000.0f
-    );
+        10000.0f);
 }
 
-// ------------------------------------------------------------
-// Cleanup
-// ------------------------------------------------------------
 void Renderer::cleanup()
 {
     m_DescriptorManager = DescriptorManager{};
@@ -395,11 +429,10 @@ void Renderer::cleanup()
     m_SyncObjects = SyncObjects{};
 
     m_CommandSystem = CommandSystem{};
+
+    m_Allocator = VulkanAllocator{};
 }
 
-// ------------------------------------------------------------
-// Swapchain cleanup
-// ------------------------------------------------------------
 void Renderer::cleanupSwapChain()
 {
     m_DepthImage.reset();
@@ -419,8 +452,7 @@ void Renderer::createDepthResources()
         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
         VK_IMAGE_ASPECT_DEPTH_BIT,
-        1
-    );
+        1);
 
     VkCommandBuffer commandBuffer = m_CommandSystem.beginSingleTime();
 
@@ -429,8 +461,7 @@ void Renderer::createDepthResources()
         depthFormat,
         VK_IMAGE_LAYOUT_UNDEFINED,
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-        1
-    );
+        1);
 
     m_CommandSystem.endSingleTime(commandBuffer);
 }
@@ -445,25 +476,31 @@ void Renderer::createUniformBuffers()
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
         Buffer buffer(
-            m_PhysicalDevice,
-            m_LogicalDevice,
+            m_Allocator,
             bufferSize,
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            VMA_MEMORY_USAGE_AUTO,
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+            VMA_ALLOCATION_CREATE_MAPPED_BIT);
 
         buffer.map();
+
         m_UniformBuffers.push_back(std::move(buffer));
     }
 }
 
-VkFormat Renderer::findSupportedFormat(const std::vector<VkFormat>& candidates,
+VkFormat Renderer::findSupportedFormat(
+    const std::vector<VkFormat>& candidates,
     VkImageTiling tiling,
     VkFormatFeatureFlags features)
 {
     for (VkFormat format : candidates)
     {
-        VkFormatProperties props;
-        vkGetPhysicalDeviceFormatProperties(m_PhysicalDevice.handle(), format, &props);
+        VkFormatProperties props{};
+        vkGetPhysicalDeviceFormatProperties(
+            m_PhysicalDevice.handle(),
+            format,
+            &props);
 
         if (tiling == VK_IMAGE_TILING_LINEAR &&
             (props.linearTilingFeatures & features) == features)
@@ -478,7 +515,7 @@ VkFormat Renderer::findSupportedFormat(const std::vector<VkFormat>& candidates,
         }
     }
 
-    throw std::runtime_error("failed to find supported format!");
+    throw std::runtime_error("failed to find supported format");
 }
 
 VkFormat Renderer::findDepthFormat()
@@ -493,14 +530,16 @@ VkFormat Renderer::findDepthFormat()
         VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
 }
 
-void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
+void Renderer::recordCommandBuffer(
+    VkCommandBuffer commandBuffer,
+    uint32_t imageIndex)
 {
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
     if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to begin recording command buffer!");
+        throw std::runtime_error("failed to begin recording command buffer");
     }
 
     VkRenderingAttachmentInfo colorAttachment{};
@@ -511,13 +550,14 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
 
     VkClearValue clearColor{};
-    clearColor.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
+    clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
     colorAttachment.clearValue = clearColor;
 
     VkRenderingAttachmentInfo depthAttachment{};
     depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     depthAttachment.imageView = m_DepthImage->view();
-    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthAttachment.imageLayout =
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
 
@@ -538,12 +578,14 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         commandBuffer,
         imageIndex,
         VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-    );
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
     vkCmdBeginRendering(commandBuffer, &renderingInfo);
 
-    vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline.handle());
+    vkCmdBindPipeline(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_Pipeline.handle());
 
     VkDescriptorSet descriptorSet =
         m_DescriptorManager.set(m_CurrentFrame);
@@ -564,16 +606,16 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
     }
 
     vkCmdEndRendering(commandBuffer);
-    
+
     transitionSwapChainImage(
         commandBuffer,
         imageIndex,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
-    );
+        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to record command buffer!");
+        throw std::runtime_error("failed to record command buffer");
     }
 }
 
@@ -613,14 +655,18 @@ void Renderer::transitionSwapChainImage(
     {
         barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
         barrier.srcAccessMask = VK_ACCESS_2_NONE;
-        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask =
+            VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask =
+            VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     }
     else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
         newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR)
     {
-        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.srcStageMask =
+            VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask =
+            VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
         barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
         barrier.dstAccessMask = VK_ACCESS_2_NONE;
     }

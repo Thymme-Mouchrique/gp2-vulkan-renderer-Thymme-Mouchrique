@@ -62,12 +62,14 @@ Model::Model(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
     CommandSystem& commandSystem,
+    VulkanAllocator& allocator,
     const std::string& gltfPath)
 {
     loadFromGltf(
         physicalDevice,
         logicalDevice,
         commandSystem,
+        allocator,
         gltfPath);
 }
 
@@ -75,6 +77,7 @@ void Model::loadFromGltf(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
     CommandSystem& commandSystem,
+    VulkanAllocator& allocator,
     const std::string& gltfPath)
 {
     tinygltf::TinyGLTF loader;
@@ -265,8 +268,7 @@ void Model::loadFromGltf(
             Primitive out{};
 
             out.mesh = Mesh(
-                physicalDevice,
-                logicalDevice,
+                allocator,
                 vertices,
                 indices);
 

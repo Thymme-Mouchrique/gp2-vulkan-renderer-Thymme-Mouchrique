@@ -11,7 +11,6 @@
 #include "Mesh.h"
 #include "PhysicalDevice.h"
 #include "Texture.h"
-
 namespace tinygltf
 {
     class Model;
@@ -26,6 +25,7 @@ public:
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
         CommandSystem& commandSystem,
+        VulkanAllocator& allocator,
         const std::string& gltfPath);
 
     Model(const Model&) = delete;
@@ -55,6 +55,7 @@ private:
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
         CommandSystem& commandSystem,
+        VulkanAllocator& allocator,
         const std::string& gltfPath);
 
     int getBaseColorTextureIndex(
