@@ -19,7 +19,6 @@ Window::Window(uint32_t width, uint32_t height, const char* title) :
     glfwSetWindowUserPointer(m_Window, this);
     glfwSetFramebufferSizeCallback(m_Window, framebufferResizeCallback);
     glfwSetScrollCallback(m_Window, scrollCallback);
-    glfwSetInputMode(m_Window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 }
 
 Window::~Window() {

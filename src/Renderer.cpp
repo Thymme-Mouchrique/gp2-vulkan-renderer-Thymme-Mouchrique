@@ -308,7 +308,12 @@ void Renderer::updateCamera(float deltaTime)
         glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
     }
 
-    if (glfwGetMouseButton(m_Window.handle(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+    const int focused = glfwGetWindowAttrib(m_Window.handle(), GLFW_FOCUSED);
+    const int hovered = glfwGetWindowAttrib(m_Window.handle(), GLFW_HOVERED);
+
+    if (focused &&
+        hovered &&
+        glfwGetMouseButton(m_Window.handle(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
     {
         glfwSetInputMode(m_Window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     }
