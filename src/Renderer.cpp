@@ -87,7 +87,7 @@ Renderer::Renderer(Window& window,
         MAX_FRAMES_IN_FLIGHT
     );
 
-    m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT);
+    m_SyncObjects = SyncObjects(m_LogicalDevice, MAX_FRAMES_IN_FLIGHT, m_SwapChain.imageCount());
 }
 void Renderer::drawFrame()
 {
@@ -169,7 +169,7 @@ void Renderer::drawFrame()
 
     VkSemaphoreSubmitInfo signalSemaphoreInfo{};
     signalSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
-    signalSemaphoreInfo.semaphore = m_SyncObjects.renderFinished(m_CurrentFrame);
+    signalSemaphoreInfo.semaphore = m_SyncObjects.renderFinished(imageIndex);
     signalSemaphoreInfo.value = 0;
     signalSemaphoreInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
     signalSemaphoreInfo.deviceIndex = 0;
@@ -194,7 +194,7 @@ void Renderer::drawFrame()
 
     VkSemaphore presentWaitSemaphores[] =
     {
-        m_SyncObjects.renderFinished(m_CurrentFrame)
+        m_SyncObjects.renderFinished(imageIndex)
     };
 
     VkSwapchainKHR swapChains[] =

@@ -26,7 +26,9 @@ public:
 
     VkSwapchainKHR handle() const { return m_SwapChain; }
     VkFormat imageFormat() const { return m_ImageFormat; }
+	uint32_t imageCount() const { return static_cast<uint32_t>(m_Images.size()); }
     VkExtent2D extent() const { return m_Extent; }
+
     const std::vector<VkImageView>& imageViews() const { return m_ImageViews; }
 
     const std::vector<VkImage>& images() const;

@@ -3,10 +3,10 @@
 #include <stdexcept>
 #include <utility>
 
-SyncObjects::SyncObjects(LogicalDevice& logicalDevice, uint32_t maxFramesInFlight)
+SyncObjects::SyncObjects(LogicalDevice& logicalDevice, uint32_t maxFramesInFlight, uint32_t swapChainImageCount)
     : m_LogicalDevice(&logicalDevice)
 {
-    create(maxFramesInFlight);
+    create(maxFramesInFlight, swapChainImageCount);
 }
 
 SyncObjects::~SyncObjects()
@@ -72,10 +72,10 @@ void SyncObjects::cleanup()
     m_InFlightFences.clear();
 }
 
-void SyncObjects::create(uint32_t maxFramesInFlight)
+void SyncObjects::create(uint32_t maxFramesInFlight, uint32_t swapChainImageCount)
 {
     m_ImageAvailableSemaphores.resize(maxFramesInFlight);
-    m_RenderFinishedSemaphores.resize(maxFramesInFlight);
+    m_RenderFinishedSemaphores.resize(swapChainImageCount);
     m_InFlightFences.resize(maxFramesInFlight);
 
     VkSemaphoreCreateInfo semaphoreInfo{};
@@ -88,10 +88,17 @@ void SyncObjects::create(uint32_t maxFramesInFlight)
     for (uint32_t i = 0; i < maxFramesInFlight; i++)
     {
         if (vkCreateSemaphore(m_LogicalDevice->handle(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
-            vkCreateSemaphore(m_LogicalDevice->handle(), &semaphoreInfo, nullptr, &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
             vkCreateFence(m_LogicalDevice->handle(), &fenceInfo, nullptr, &m_InFlightFences[i]) != VK_SUCCESS)
         {
-            throw std::runtime_error("failed to create sync objects");
+            throw std::runtime_error("failed to create frame sync objects");
+        }
+    }
+
+    for (uint32_t i = 0; i < swapChainImageCount; i++)
+    {
+        if (vkCreateSemaphore(m_LogicalDevice->handle(), &semaphoreInfo, nullptr, &m_RenderFinishedSemaphores[i]) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create render finished semaphores");
         }
     }
 }

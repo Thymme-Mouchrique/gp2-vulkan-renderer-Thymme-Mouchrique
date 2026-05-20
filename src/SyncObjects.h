@@ -11,7 +11,7 @@ class SyncObjects
 public:
     SyncObjects() = default;
 
-    SyncObjects(LogicalDevice& logicalDevice, uint32_t maxFramesInFlight);
+    SyncObjects(LogicalDevice& logicalDevice, uint32_t maxFramesInFlight, uint32_t swapChainImageCount);
 
     ~SyncObjects();
 
@@ -29,7 +29,7 @@ public:
 
 private:
     void cleanup();
-    void create(uint32_t maxFramesInFlight);
+    void create(uint32_t maxFramesInFlight, uint32_t swapChainImageCount);
 
 private:
     LogicalDevice* m_LogicalDevice = nullptr;
