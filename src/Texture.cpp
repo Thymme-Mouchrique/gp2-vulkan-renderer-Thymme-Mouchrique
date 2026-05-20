@@ -14,10 +14,12 @@ Texture::Texture(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
     CommandSystem& commandSystem,
+    VulkanAllocator& allocator,
     const std::string& filename)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
-    m_CommandSystem(&commandSystem)
+    m_CommandSystem(&commandSystem),
+    m_Allocator(&allocator)
 {
     createTextureImage(filename);
     createTextureSampler();
@@ -27,13 +29,15 @@ Texture::Texture(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
     CommandSystem& commandSystem,
+    VulkanAllocator& allocator,
     const unsigned char* pixels,
     int width,
     int height,
     int channels)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
-    m_CommandSystem(&commandSystem)
+    m_CommandSystem(&commandSystem),
+	m_Allocator(&allocator)
 {
     createTextureImageFromMemory(pixels, width, height, channels);
     createTextureSampler();
@@ -65,6 +69,7 @@ Texture& Texture::operator=(Texture&& other) noexcept
         m_Width = other.m_Width;
         m_Height = other.m_Height;
         m_MipLevels = other.m_MipLevels;
+        m_Allocator = other.m_Allocator;
 
         other.m_PhysicalDevice = nullptr;
         other.m_LogicalDevice = nullptr;
@@ -195,6 +200,7 @@ void Texture::createTextureImageFromMemory(
     vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
 
     m_Image = Image(
+        *m_Allocator,
         *m_PhysicalDevice,
         *m_LogicalDevice,
         m_Width,
@@ -204,7 +210,7 @@ void Texture::createTextureImageFromMemory(
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
         VK_IMAGE_USAGE_TRANSFER_DST_BIT |
         VK_IMAGE_USAGE_SAMPLED_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         VK_IMAGE_ASPECT_COLOR_BIT,
         m_MipLevels);
 

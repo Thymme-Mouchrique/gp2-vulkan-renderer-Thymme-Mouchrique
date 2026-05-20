@@ -118,6 +118,7 @@ void Model::loadFromGltf(
         physicalDevice,
         logicalDevice,
         commandSystem,
+        allocator,
         std::string(TEXTURE_DIR) + "/texture.jpg"));
 
     m_TextureRefs.push_back(m_Textures.back().get());
@@ -138,6 +139,7 @@ void Model::loadFromGltf(
                 physicalDevice,
                 logicalDevice,
                 commandSystem,
+                allocator,
                 image.image.data(),
                 image.width,
                 image.height,
@@ -152,6 +154,7 @@ void Model::loadFromGltf(
                 physicalDevice,
                 logicalDevice,
                 commandSystem,
+				allocator,
                 texturePath));
         }
 

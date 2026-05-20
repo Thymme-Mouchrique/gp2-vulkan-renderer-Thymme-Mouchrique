@@ -71,6 +71,7 @@ Renderer::Renderer(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem,
+		m_Allocator,
         std::string(TEXTURE_DIR) + "/texture.jpg");
 
     m_Models.emplace_back(
@@ -443,6 +444,7 @@ void Renderer::createDepthResources()
     VkFormat depthFormat = findDepthFormat();
 
     m_DepthImage = std::make_unique<Image>(
+        m_Allocator,
         m_PhysicalDevice,
         m_LogicalDevice,
         m_SwapChain.extent().width,
@@ -450,7 +452,7 @@ void Renderer::createDepthResources()
         depthFormat,
         VK_IMAGE_TILING_OPTIMAL,
         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         VK_IMAGE_ASPECT_DEPTH_BIT,
         1);
 

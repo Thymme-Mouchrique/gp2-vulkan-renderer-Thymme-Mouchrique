@@ -7,6 +7,7 @@
 #include "LogicalDevice.h"
 #include "CommandSystem.h"
 #include "Image.h"
+#include "VulkanAllocator.h"
 
 class Texture
 {
@@ -17,12 +18,14 @@ public:
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
         CommandSystem& commandSystem,
+        VulkanAllocator& allocator,
         const std::string& filename);
 
     Texture(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
         CommandSystem& commandSystem,
+        VulkanAllocator& allocator,
         const unsigned char* pixels,
         int width,
         int height,
@@ -66,6 +69,7 @@ private:
     PhysicalDevice* m_PhysicalDevice = nullptr;
     LogicalDevice* m_LogicalDevice = nullptr;
     CommandSystem* m_CommandSystem = nullptr;
+	VulkanAllocator* m_Allocator = nullptr;
 
     Image m_Image{};
 

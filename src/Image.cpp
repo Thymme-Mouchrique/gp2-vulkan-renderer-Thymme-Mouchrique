@@ -4,6 +4,7 @@
 #include <utility>
 
 Image::Image(
+    VulkanAllocator& allocator,
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
     uint32_t width,
@@ -11,10 +12,11 @@ Image::Image(
     VkFormat format,
     VkImageTiling tiling,
     VkImageUsageFlags usage,
-    VkMemoryPropertyFlags properties,
+    VmaMemoryUsage memoryUsage,
     VkImageAspectFlags aspectFlags,
     uint32_t mipLevels)
-    : m_PhysicalDevice(&physicalDevice),
+    : m_Allocator(&allocator),
+    m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice)
 {
     VkImageCreateInfo imageInfo{};
@@ -30,25 +32,19 @@ Image::Image(
     imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
     imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateImage(m_LogicalDevice->handle(), &imageInfo, nullptr, &m_Image) != VK_SUCCESS)
+    VmaAllocationCreateInfo allocationInfo{};
+    allocationInfo.usage = memoryUsage;
+
+    if (vmaCreateImage(
+        m_Allocator->handle(),
+        &imageInfo,
+        &allocationInfo,
+        &m_Image,
+        &m_Allocation,
+        nullptr) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create image");
+        throw std::runtime_error("failed to create VMA image");
     }
-
-    VkMemoryRequirements memRequirements{};
-    vkGetImageMemoryRequirements(m_LogicalDevice->handle(), m_Image, &memRequirements);
-
-    VkMemoryAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocInfo.allocationSize = memRequirements.size;
-    allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
-
-    if (vkAllocateMemory(m_LogicalDevice->handle(), &allocInfo, nullptr, &m_ImageMemory) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to allocate image memory");
-    }
-
-    vkBindImageMemory(m_LogicalDevice->handle(), m_Image, m_ImageMemory, 0);
 
     VkImageViewCreateInfo viewInfo{};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -61,7 +57,11 @@ Image::Image(
     viewInfo.subresourceRange.baseArrayLayer = 0;
     viewInfo.subresourceRange.layerCount = 1;
 
-    if (vkCreateImageView(m_LogicalDevice->handle(), &viewInfo, nullptr, &m_ImageView) != VK_SUCCESS)
+    if (vkCreateImageView(
+        m_LogicalDevice->handle(),
+        &viewInfo,
+        nullptr,
+        &m_ImageView) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create image view");
     }
@@ -69,25 +69,7 @@ Image::Image(
 
 Image::~Image()
 {
-    if (!m_LogicalDevice)
-    {
-        return;
-    }
-
-    if (m_ImageView != VK_NULL_HANDLE)
-    {
-        vkDestroyImageView(m_LogicalDevice->handle(), m_ImageView, nullptr);
-    }
-
-    if (m_Image != VK_NULL_HANDLE)
-    {
-        vkDestroyImage(m_LogicalDevice->handle(), m_Image, nullptr);
-    }
-
-    if (m_ImageMemory != VK_NULL_HANDLE)
-    {
-        vkFreeMemory(m_LogicalDevice->handle(), m_ImageMemory, nullptr);
-    }
+    cleanup();
 }
 
 Image::Image(Image&& other) noexcept
@@ -99,39 +81,53 @@ Image& Image::operator=(Image&& other) noexcept
 {
     if (this != &other)
     {
-        this->~Image();
+        cleanup();
 
+        m_Allocator = other.m_Allocator;
         m_PhysicalDevice = other.m_PhysicalDevice;
         m_LogicalDevice = other.m_LogicalDevice;
         m_Image = other.m_Image;
-        m_ImageMemory = other.m_ImageMemory;
+        m_Allocation = other.m_Allocation;
         m_ImageView = other.m_ImageView;
 
+        other.m_Allocator = nullptr;
         other.m_PhysicalDevice = nullptr;
         other.m_LogicalDevice = nullptr;
         other.m_Image = VK_NULL_HANDLE;
-        other.m_ImageMemory = VK_NULL_HANDLE;
+        other.m_Allocation = VK_NULL_HANDLE;
         other.m_ImageView = VK_NULL_HANDLE;
     }
 
     return *this;
 }
 
-uint32_t Image::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const
+void Image::cleanup()
 {
-    VkPhysicalDeviceMemoryProperties memProperties{};
-    vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice->handle(), &memProperties);
-
-    for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
+    if (!m_LogicalDevice || !m_Allocator)
     {
-        if ((typeFilter & (1 << i)) &&
-            (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-        {
-            return i;
-        }
+        return;
     }
 
-    throw std::runtime_error("failed to find suitable memory type");
+    if (m_ImageView != VK_NULL_HANDLE)
+    {
+        vkDestroyImageView(
+            m_LogicalDevice->handle(),
+            m_ImageView,
+            nullptr);
+
+        m_ImageView = VK_NULL_HANDLE;
+    }
+
+    if (m_Image != VK_NULL_HANDLE)
+    {
+        vmaDestroyImage(
+            m_Allocator->handle(),
+            m_Image,
+            m_Allocation);
+
+        m_Image = VK_NULL_HANDLE;
+        m_Allocation = VK_NULL_HANDLE;
+    }
 }
 
 void Image::transitionLayout(
@@ -246,11 +242,16 @@ void Image::generateMipmaps(
     uint32_t mipLevels)
 {
     VkFormatProperties formatProperties{};
-    vkGetPhysicalDeviceFormatProperties(m_PhysicalDevice->handle(), imageFormat, &formatProperties);
+    vkGetPhysicalDeviceFormatProperties(
+        m_PhysicalDevice->handle(),
+        imageFormat,
+        &formatProperties);
 
-    if (!(formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
+    if (!(formatProperties.optimalTilingFeatures &
+        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
     {
-        throw std::runtime_error("texture image format does not support linear blitting");
+        throw std::runtime_error(
+            "texture image format does not support linear blitting");
     }
 
     VkImageMemoryBarrier2 barrier{};
@@ -298,6 +299,7 @@ void Image::generateMipmaps(
             mipHeight > 1 ? mipHeight / 2 : 1,
             1
         };
+
         blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         blit.dstSubresource.mipLevel = i;
         blit.dstSubresource.baseArrayLayer = 0;
@@ -327,8 +329,15 @@ void Image::generateMipmaps(
 
         vkCmdPipelineBarrier2(commandBuffer, &dependencyInfoToShader);
 
-        if (mipWidth > 1) mipWidth /= 2;
-        if (mipHeight > 1) mipHeight /= 2;
+        if (mipWidth > 1)
+        {
+            mipWidth /= 2;
+        }
+
+        if (mipHeight > 1)
+        {
+            mipHeight /= 2;
+        }
     }
 
     barrier.subresourceRange.baseMipLevel = mipLevels - 1;
