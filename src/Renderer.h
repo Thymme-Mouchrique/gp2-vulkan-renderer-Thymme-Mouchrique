@@ -78,7 +78,7 @@ private:
     const int MAX_FRAMES_IN_FLIGHT = 2;
 
     // Buffers
-    Model m_Model;
+    std::vector<Model> m_Models;
     std::vector<Buffer> m_UniformBuffers;
 
     // Descriptors

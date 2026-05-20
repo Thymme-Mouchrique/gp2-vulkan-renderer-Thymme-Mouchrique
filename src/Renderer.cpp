@@ -63,14 +63,24 @@ Renderer::Renderer(Window& window,
         std::string(TEXTURE_DIR) + "/texture.jpg"
     );
 
-    m_Model = Model(
+    m_Models.emplace_back(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem,
         std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf"
     );
 
-    m_TextureRefs = m_Model.textureRefs();
+    m_TextureRefs.clear();
+
+    for (const Model& model : m_Models)
+    {
+        const auto& refs = model.textureRefs();
+
+        m_TextureRefs.insert(
+            m_TextureRefs.end(),
+            refs.begin(),
+            refs.end());
+    }
 
     //TODO: these values should be based on the camera object because now you have to set them twice (in the swapchain too)
     m_Camera.setPosition({ 10.0f, 1.5f, 0.f });
@@ -380,7 +390,7 @@ void Renderer::cleanup()
 
     m_UniformBuffers.clear();
 
-	m_Model = Model{};
+    m_Models.clear();
 
     m_SyncObjects = SyncObjects{};
 
@@ -548,8 +558,11 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
         0,
         nullptr);
 
-    m_Model.draw(commandBuffer, m_Pipeline.layout());
-    
+    for (const Model& model : m_Models)
+    {
+        model.draw(commandBuffer, m_Pipeline.layout());
+    }
+
     vkCmdEndRendering(commandBuffer);
     
     transitionSwapChainImage(
