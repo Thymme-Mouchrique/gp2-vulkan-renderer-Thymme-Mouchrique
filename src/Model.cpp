@@ -90,7 +90,7 @@ void Model::loadFromGltf(
         physicalDevice,
         logicalDevice,
         commandPool,
-        "textures/texture.jpg"));
+        std::string(TEXTURE_DIR) + "/texture.jpg"));
 
     m_TextureRefs.push_back(m_Textures.back().get());
 

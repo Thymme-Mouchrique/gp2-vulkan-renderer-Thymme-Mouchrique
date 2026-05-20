@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Vulkan REQUIRED)
+find_program(GLSLC glslc REQUIRED)
 
 include(FetchContent)
 
@@ -13,7 +14,6 @@ set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-
 
 FetchContent_Declare(
     glfw
@@ -27,15 +27,11 @@ FetchContent_Declare(
     GIT_TAG 1.0.3
 )
 
-set(TINYGLTF_HEADER_ONLY ON CACHE INTERNAL "" FORCE)
-set(TINYGLTF_INSTALL OFF CACHE INTERNAL "" FORCE)
-
+set(TINYGLTF_HEADER_ONLY ON CACHE BOOL "" FORCE)
+set(TINYGLTF_INSTALL OFF CACHE BOOL "" FORCE)
 set(TINYGLTF_BUILD_LOADER_EXAMPLE OFF CACHE BOOL "" FORCE)
 set(TINYGLTF_BUILD_GL_EXAMPLE OFF CACHE BOOL "" FORCE)
 set(TINYGLTF_BUILD_VALIDATOR OFF CACHE BOOL "" FORCE)
-set(TINYGLTF_INSTALL OFF CACHE BOOL "" FORCE)
-set(TINYGLTF_HEADER_ONLY ON CACHE BOOL "" FORCE)
-
 
 FetchContent_Declare(
     tinygltf
@@ -113,23 +109,52 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     tinygltf
 )
 
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_SOURCE_DIR}/shaders/vert.spv
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/vert.spv
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_SOURCE_DIR}/shaders/frag.spv
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv
-
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/textures
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_SOURCE_DIR}/textures/texture.jpg
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/textures/texture.jpg
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_SOURCE_DIR}/assets
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/assets
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    ASSET_DIR="${CMAKE_SOURCE_DIR}/assets"
+    TEXTURE_DIR="${CMAKE_SOURCE_DIR}/textures"
+    SHADER_DIR="$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 )
 
+set(SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
+set(COMPILED_SHADER_DIR "${CMAKE_BINARY_DIR}/compiled_shaders")
+
+set(VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
+set(FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
+
+set(VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
+set(FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
+
+add_custom_command(
+    OUTPUT "${VERT_SPV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+    COMMAND ${GLSLC} "${VERT_SHADER}" -o "${VERT_SPV}"
+    DEPENDS "${VERT_SHADER}"
+    COMMENT "Compiling vertex shader"
+)
+
+add_custom_command(
+    OUTPUT "${FRAG_SPV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+    COMMAND ${GLSLC} "${FRAG_SHADER}" -o "${FRAG_SPV}"
+    DEPENDS "${FRAG_SHADER}"
+    COMMENT "Compiling fragment shader"
+)
+
+add_custom_target(compile_shaders ALL
+    DEPENDS "${VERT_SPV}" "${FRAG_SPV}"
+)
+
+add_dependencies(${PROJECT_NAME} compile_shaders)
+
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${VERT_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/vert.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${FRAG_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv"
+)

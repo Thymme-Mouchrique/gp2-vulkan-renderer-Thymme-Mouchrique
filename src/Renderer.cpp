@@ -52,22 +52,22 @@ Renderer::Renderer(Window& window,
     m_Pipeline = Pipeline(
         m_LogicalDevice,
         m_SwapChain,
-        "shaders/vert.spv",
-        "shaders/frag.spv"
+        std::string(SHADER_DIR) + "/vert.spv",
+        std::string(SHADER_DIR) + "/frag.spv"
     );
 
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem.pool(),
-        "textures/texture.jpg"
+        std::string(TEXTURE_DIR) + "/texture.jpg"
     );
 
     m_Model = Model(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem.pool(),
-        "assets/Sponza/glTF/Sponza.gltf"
+        std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf"
     );
 
     m_TextureRefs = m_Model.textureRefs();
