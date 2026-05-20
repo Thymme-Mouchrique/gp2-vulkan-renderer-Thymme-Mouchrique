@@ -5,6 +5,7 @@
 
 #include "PhysicalDevice.h"
 #include "LogicalDevice.h"
+#include "CommandSystem.h"
 #include "Image.h"
 
 class Texture
@@ -15,12 +16,13 @@ public:
     Texture(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
+        CommandSystem& commandSystem,
         const std::string& filename);
+
     Texture(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
+        CommandSystem& commandSystem,
         const unsigned char* pixels,
         int width,
         int height,
@@ -41,9 +43,17 @@ private:
     void cleanup();
 
     void createTextureImage(const std::string& filename);
+    void createTextureImageFromMemory(
+        const unsigned char* pixels,
+        int width,
+        int height,
+        int channels);
+
     void createTextureSampler();
 
-    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
+    uint32_t findMemoryType(
+        uint32_t typeFilter,
+        VkMemoryPropertyFlags properties) const;
 
     void createBuffer(
         VkDeviceSize size,
@@ -52,15 +62,10 @@ private:
         VkBuffer& buffer,
         VkDeviceMemory& bufferMemory);
 
-    void createTextureImageFromMemory(
-        const unsigned char* pixels,
-        int width,
-        int height,
-		int channels);
 private:
     PhysicalDevice* m_PhysicalDevice = nullptr;
     LogicalDevice* m_LogicalDevice = nullptr;
-    VkCommandPool m_CommandPool = VK_NULL_HANDLE;
+    CommandSystem* m_CommandSystem = nullptr;
 
     Image m_Image{};
 

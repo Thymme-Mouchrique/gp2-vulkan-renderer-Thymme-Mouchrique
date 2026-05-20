@@ -5,6 +5,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -12,27 +13,27 @@
 Texture::Texture(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
-    VkCommandPool commandPool,
+    CommandSystem& commandSystem,
     const std::string& filename)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
-    m_CommandPool(commandPool)
+    m_CommandSystem(&commandSystem)
 {
     createTextureImage(filename);
     createTextureSampler();
 }
-//glTF models can have embedded textures, so we also need a constructor that takes raw pixel data
+
 Texture::Texture(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
-    VkCommandPool commandPool,
+    CommandSystem& commandSystem,
     const unsigned char* pixels,
     int width,
     int height,
     int channels)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
-    m_CommandPool(commandPool)
+    m_CommandSystem(&commandSystem)
 {
     createTextureImageFromMemory(pixels, width, height, channels);
     createTextureSampler();
@@ -56,7 +57,7 @@ Texture& Texture::operator=(Texture&& other) noexcept
 
         m_PhysicalDevice = other.m_PhysicalDevice;
         m_LogicalDevice = other.m_LogicalDevice;
-        m_CommandPool = other.m_CommandPool;
+        m_CommandSystem = other.m_CommandSystem;
 
         m_Image = std::move(other.m_Image);
 
@@ -67,7 +68,7 @@ Texture& Texture::operator=(Texture&& other) noexcept
 
         other.m_PhysicalDevice = nullptr;
         other.m_LogicalDevice = nullptr;
-        other.m_CommandPool = VK_NULL_HANDLE;
+        other.m_CommandSystem = nullptr;
         other.m_Sampler = VK_NULL_HANDLE;
         other.m_Width = 0;
         other.m_Height = 0;
@@ -104,6 +105,59 @@ void Texture::createTextureImage(const std::string& filename)
         throw std::runtime_error("failed to load texture image: " + filename);
     }
 
+    createTextureImageFromMemory(pixels, texWidth, texHeight, 4);
+
+    stbi_image_free(pixels);
+}
+
+void Texture::createTextureImageFromMemory(
+    const unsigned char* pixels,
+    int texWidth,
+    int texHeight,
+    int texChannels)
+{
+    std::vector<unsigned char> rgba;
+    const unsigned char* src = pixels;
+
+    if (texChannels == 4)
+    {
+        src = pixels;
+    }
+    else if (texChannels == 3)
+    {
+        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
+
+        for (int i = 0; i < texWidth * texHeight; ++i)
+        {
+            rgba[i * 4 + 0] = pixels[i * 3 + 0];
+            rgba[i * 4 + 1] = pixels[i * 3 + 1];
+            rgba[i * 4 + 2] = pixels[i * 3 + 2];
+            rgba[i * 4 + 3] = 255;
+        }
+
+        src = rgba.data();
+    }
+    else if (texChannels == 1)
+    {
+        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
+
+        for (int i = 0; i < texWidth * texHeight; ++i)
+        {
+            const unsigned char v = pixels[i];
+
+            rgba[i * 4 + 0] = v;
+            rgba[i * 4 + 1] = v;
+            rgba[i * 4 + 2] = v;
+            rgba[i * 4 + 3] = 255;
+        }
+
+        src = rgba.data();
+    }
+    else
+    {
+        throw std::runtime_error("unsupported texture channel count");
+    }
+
     VkDeviceSize imageSize =
         static_cast<VkDeviceSize>(texWidth) *
         static_cast<VkDeviceSize>(texHeight) *
@@ -128,16 +182,21 @@ void Texture::createTextureImage(const std::string& filename)
         stagingBufferMemory);
 
     void* data = nullptr;
-    vkMapMemory(m_LogicalDevice->handle(), stagingBufferMemory, 0, imageSize, 0, &data);
-    std::memcpy(data, pixels, static_cast<size_t>(imageSize));
-    vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
+    vkMapMemory(
+        m_LogicalDevice->handle(),
+        stagingBufferMemory,
+        0,
+        imageSize,
+        0,
+        &data);
 
-    stbi_image_free(pixels);
+    std::memcpy(data, src, static_cast<size_t>(imageSize));
+
+    vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
 
     m_Image = Image(
         *m_PhysicalDevice,
         *m_LogicalDevice,
-        m_CommandPool,
         m_Width,
         m_Height,
         VK_FORMAT_R8G8B8A8_SRGB,
@@ -149,25 +208,32 @@ void Texture::createTextureImage(const std::string& filename)
         VK_IMAGE_ASPECT_COLOR_BIT,
         m_MipLevels);
 
+    VkCommandBuffer commandBuffer = m_CommandSystem->beginSingleTime();
+
     m_Image.transitionLayout(
+        commandBuffer,
         VK_FORMAT_R8G8B8A8_SRGB,
         VK_IMAGE_LAYOUT_UNDEFINED,
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         m_MipLevels);
 
     m_Image.copyBufferToImage(
+        commandBuffer,
         stagingBuffer,
         m_Width,
         m_Height);
 
-    vkDestroyBuffer(m_LogicalDevice->handle(), stagingBuffer, nullptr);
-    vkFreeMemory(m_LogicalDevice->handle(), stagingBufferMemory, nullptr);
-
     m_Image.generateMipmaps(
+        commandBuffer,
         VK_FORMAT_R8G8B8A8_SRGB,
         texWidth,
         texHeight,
         m_MipLevels);
+
+    m_CommandSystem->endSingleTime(commandBuffer);
+
+    vkDestroyBuffer(m_LogicalDevice->handle(), stagingBuffer, nullptr);
+    vkFreeMemory(m_LogicalDevice->handle(), stagingBufferMemory, nullptr);
 }
 
 void Texture::createTextureSampler()
@@ -190,16 +256,24 @@ void Texture::createTextureSampler()
     samplerInfo.maxLod = static_cast<float>(m_MipLevels);
     samplerInfo.mipLodBias = 0.0f;
 
-    if (vkCreateSampler(m_LogicalDevice->handle(), &samplerInfo, nullptr, &m_Sampler) != VK_SUCCESS)
+    if (vkCreateSampler(
+        m_LogicalDevice->handle(),
+        &samplerInfo,
+        nullptr,
+        &m_Sampler) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create texture sampler");
     }
 }
 
-uint32_t Texture::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const
+uint32_t Texture::findMemoryType(
+    uint32_t typeFilter,
+    VkMemoryPropertyFlags properties) const
 {
     VkPhysicalDeviceMemoryProperties memProperties{};
-    vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice->handle(), &memProperties);
+    vkGetPhysicalDeviceMemoryProperties(
+        m_PhysicalDevice->handle(),
+        &memProperties);
 
     for (uint32_t i = 0; i < memProperties.memoryTypeCount; ++i)
     {
@@ -226,13 +300,20 @@ void Texture::createBuffer(
     bufferInfo.usage = usage;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(m_LogicalDevice->handle(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS)
+    if (vkCreateBuffer(
+        m_LogicalDevice->handle(),
+        &bufferInfo,
+        nullptr,
+        &buffer) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create buffer");
     }
 
     VkMemoryRequirements memRequirements{};
-    vkGetBufferMemoryRequirements(m_LogicalDevice->handle(), buffer, &memRequirements);
+    vkGetBufferMemoryRequirements(
+        m_LogicalDevice->handle(),
+        buffer,
+        &memRequirements);
 
     VkMemoryAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -240,117 +321,18 @@ void Texture::createBuffer(
     allocInfo.memoryTypeIndex =
         findMemoryType(memRequirements.memoryTypeBits, properties);
 
-    if (vkAllocateMemory(m_LogicalDevice->handle(), &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS)
+    if (vkAllocateMemory(
+        m_LogicalDevice->handle(),
+        &allocInfo,
+        nullptr,
+        &bufferMemory) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to allocate buffer memory");
     }
 
-    vkBindBufferMemory(m_LogicalDevice->handle(), buffer, bufferMemory, 0);
-}
-
-void Texture::createTextureImageFromMemory(
-    const unsigned char* pixels,
-    int texWidth,
-    int texHeight,
-    int texChannels)
-{
-    std::vector<unsigned char> rgba;
-
-    const unsigned char* src = pixels;
-
-    if (texChannels == 4)
-    {
-        rgba.assign(pixels, pixels + texWidth * texHeight * 4);
-    }
-    else if (texChannels == 3)
-    {
-        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
-        for (int i = 0; i < texWidth * texHeight; ++i)
-        {
-            rgba[i * 4 + 0] = pixels[i * 3 + 0];
-            rgba[i * 4 + 1] = pixels[i * 3 + 1];
-            rgba[i * 4 + 2] = pixels[i * 3 + 2];
-            rgba[i * 4 + 3] = 255;
-        }
-    }
-    else if (texChannels == 1)
-    {
-        rgba.resize(static_cast<size_t>(texWidth) * texHeight * 4);
-        for (int i = 0; i < texWidth * texHeight; ++i)
-        {
-            unsigned char v = pixels[i];
-            rgba[i * 4 + 0] = v;
-            rgba[i * 4 + 1] = v;
-            rgba[i * 4 + 2] = v;
-            rgba[i * 4 + 3] = 255;
-        }
-    }
-    else
-    {
-        throw std::runtime_error("unsupported channel count in createTextureImageFromMemory");
-    }
-
-    src = rgba.data();
-
-    VkDeviceSize imageSize =
-        static_cast<VkDeviceSize>(texWidth) *
-        static_cast<VkDeviceSize>(texHeight) *
-        4;
-
-    m_Width = static_cast<uint32_t>(texWidth);
-    m_Height = static_cast<uint32_t>(texHeight);
-    m_MipLevels =
-        static_cast<uint32_t>(
-            std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
-
-    VkBuffer stagingBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
-
-    createBuffer(
-        imageSize,
-        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-        stagingBuffer,
-        stagingBufferMemory);
-
-    void* data = nullptr;
-    vkMapMemory(m_LogicalDevice->handle(), stagingBufferMemory, 0, imageSize, 0, &data);
-    std::memcpy(data, src, static_cast<size_t>(imageSize));
-    vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
-
-    m_Image = Image(
-        *m_PhysicalDevice,
-        *m_LogicalDevice,
-        m_CommandPool,
-        m_Width,
-        m_Height,
-        VK_FORMAT_R8G8B8A8_SRGB,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-        VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        m_MipLevels);
-
-    m_Image.transitionLayout(
-        VK_FORMAT_R8G8B8A8_SRGB,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        m_MipLevels);
-
-    m_Image.copyBufferToImage(
-        stagingBuffer,
-        m_Width,
-        m_Height);
-
-    vkDestroyBuffer(m_LogicalDevice->handle(), stagingBuffer, nullptr);
-    vkFreeMemory(m_LogicalDevice->handle(), stagingBufferMemory, nullptr);
-
-    m_Image.generateMipmaps(
-        VK_FORMAT_R8G8B8A8_SRGB,
-        texWidth,
-        texHeight,
-        m_MipLevels);
+    vkBindBufferMemory(
+        m_LogicalDevice->handle(),
+        buffer,
+        bufferMemory,
+        0);
 }

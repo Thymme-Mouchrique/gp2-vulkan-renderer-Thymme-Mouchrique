@@ -14,7 +14,6 @@ public:
     Image(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
         uint32_t width,
         uint32_t height,
         VkFormat format,
@@ -36,17 +35,20 @@ public:
     VkImageView view() const { return m_ImageView; }
 
     void transitionLayout(
+        VkCommandBuffer commandBuffer,
         VkFormat format,
         VkImageLayout oldLayout,
         VkImageLayout newLayout,
         uint32_t mipLevels);
 
     void copyBufferToImage(
+        VkCommandBuffer commandBuffer,
         VkBuffer buffer,
         uint32_t width,
         uint32_t height);
 
     void generateMipmaps(
+        VkCommandBuffer commandBuffer,
         VkFormat imageFormat,
         int32_t texWidth,
         int32_t texHeight,
@@ -55,13 +57,9 @@ public:
 private:
     uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
 
-    VkCommandBuffer beginSingleTimeCommands();
-    void endSingleTimeCommands(VkCommandBuffer commandBuffer);
-
 private:
     PhysicalDevice* m_PhysicalDevice = nullptr;
     LogicalDevice* m_LogicalDevice = nullptr;
-    VkCommandPool m_CommandPool = VK_NULL_HANDLE;
 
     VkImage m_Image = VK_NULL_HANDLE;
     VkDeviceMemory m_ImageMemory = VK_NULL_HANDLE;

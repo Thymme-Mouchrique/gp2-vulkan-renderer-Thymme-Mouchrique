@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "CommandSystem.h"
 #include "LogicalDevice.h"
 #include "Mesh.h"
 #include "PhysicalDevice.h"
@@ -24,7 +25,7 @@ public:
     Model(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
+        CommandSystem& commandSystem,
         const std::string& gltfPath);
 
     Model(const Model&) = delete;
@@ -33,9 +34,14 @@ public:
     Model(Model&&) noexcept = default;
     Model& operator=(Model&&) noexcept = default;
 
-    void draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout) const;
+    void draw(
+        VkCommandBuffer commandBuffer,
+        VkPipelineLayout pipelineLayout) const;
 
-    const std::vector<Texture*>& textureRefs() const { return m_TextureRefs; }
+    const std::vector<Texture*>& textureRefs() const
+    {
+        return m_TextureRefs;
+    }
 
 private:
     struct Primitive
@@ -48,14 +54,8 @@ private:
     void loadFromGltf(
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
+        CommandSystem& commandSystem,
         const std::string& gltfPath);
-
-    void loadTextures(
-        PhysicalDevice& physicalDevice,
-        LogicalDevice& logicalDevice,
-        VkCommandPool commandPool,
-        const std::string& directory);
 
     int getBaseColorTextureIndex(
         const tinygltf::Model& gltfModel,

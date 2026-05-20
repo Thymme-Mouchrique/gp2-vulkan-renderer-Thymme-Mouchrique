@@ -6,7 +6,6 @@
 Image::Image(
     PhysicalDevice& physicalDevice,
     LogicalDevice& logicalDevice,
-    VkCommandPool commandPool,
     uint32_t width,
     uint32_t height,
     VkFormat format,
@@ -16,8 +15,7 @@ Image::Image(
     VkImageAspectFlags aspectFlags,
     uint32_t mipLevels)
     : m_PhysicalDevice(&physicalDevice),
-    m_LogicalDevice(&logicalDevice),
-    m_CommandPool(commandPool)
+    m_LogicalDevice(&logicalDevice)
 {
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -33,7 +31,9 @@ Image::Image(
     imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
     if (vkCreateImage(m_LogicalDevice->handle(), &imageInfo, nullptr, &m_Image) != VK_SUCCESS)
+    {
         throw std::runtime_error("failed to create image");
+    }
 
     VkMemoryRequirements memRequirements{};
     vkGetImageMemoryRequirements(m_LogicalDevice->handle(), m_Image, &memRequirements);
@@ -44,7 +44,9 @@ Image::Image(
     allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
 
     if (vkAllocateMemory(m_LogicalDevice->handle(), &allocInfo, nullptr, &m_ImageMemory) != VK_SUCCESS)
+    {
         throw std::runtime_error("failed to allocate image memory");
+    }
 
     vkBindImageMemory(m_LogicalDevice->handle(), m_Image, m_ImageMemory, 0);
 
@@ -60,21 +62,32 @@ Image::Image(
     viewInfo.subresourceRange.layerCount = 1;
 
     if (vkCreateImageView(m_LogicalDevice->handle(), &viewInfo, nullptr, &m_ImageView) != VK_SUCCESS)
+    {
         throw std::runtime_error("failed to create image view");
+    }
 }
 
 Image::~Image()
 {
-    if (!m_LogicalDevice) return;
+    if (!m_LogicalDevice)
+    {
+        return;
+    }
 
     if (m_ImageView != VK_NULL_HANDLE)
+    {
         vkDestroyImageView(m_LogicalDevice->handle(), m_ImageView, nullptr);
+    }
 
     if (m_Image != VK_NULL_HANDLE)
+    {
         vkDestroyImage(m_LogicalDevice->handle(), m_Image, nullptr);
+    }
 
     if (m_ImageMemory != VK_NULL_HANDLE)
+    {
         vkFreeMemory(m_LogicalDevice->handle(), m_ImageMemory, nullptr);
+    }
 }
 
 Image::Image(Image&& other) noexcept
@@ -90,14 +103,12 @@ Image& Image::operator=(Image&& other) noexcept
 
         m_PhysicalDevice = other.m_PhysicalDevice;
         m_LogicalDevice = other.m_LogicalDevice;
-        m_CommandPool = other.m_CommandPool;
         m_Image = other.m_Image;
         m_ImageMemory = other.m_ImageMemory;
         m_ImageView = other.m_ImageView;
 
         other.m_PhysicalDevice = nullptr;
         other.m_LogicalDevice = nullptr;
-        other.m_CommandPool = VK_NULL_HANDLE;
         other.m_Image = VK_NULL_HANDLE;
         other.m_ImageMemory = VK_NULL_HANDLE;
         other.m_ImageView = VK_NULL_HANDLE;
@@ -123,54 +134,13 @@ uint32_t Image::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags proper
     throw std::runtime_error("failed to find suitable memory type");
 }
 
-VkCommandBuffer Image::beginSingleTimeCommands()
-{
-    VkCommandBufferAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandPool = m_CommandPool;
-    allocInfo.commandBufferCount = 1;
-
-    VkCommandBuffer commandBuffer{};
-    vkAllocateCommandBuffers(m_LogicalDevice->handle(), &allocInfo, &commandBuffer);
-
-    VkCommandBufferBeginInfo beginInfo{};
-    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-
-    vkBeginCommandBuffer(commandBuffer, &beginInfo);
-
-    return commandBuffer;
-}
-
-void Image::endSingleTimeCommands(VkCommandBuffer commandBuffer)
-{
-    vkEndCommandBuffer(commandBuffer);
-
-    VkCommandBufferSubmitInfo commandBufferInfo{};
-    commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
-    commandBufferInfo.commandBuffer = commandBuffer;
-    commandBufferInfo.deviceMask = 0;
-
-    VkSubmitInfo2 submitInfo{};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
-    submitInfo.commandBufferInfoCount = 1;
-    submitInfo.pCommandBufferInfos = &commandBufferInfo;
-
-    vkQueueSubmit2(m_LogicalDevice->graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
-    vkQueueWaitIdle(m_LogicalDevice->graphicsQueue());
-
-    vkFreeCommandBuffers(m_LogicalDevice->handle(), m_CommandPool, 1, &commandBuffer);
-}
-
 void Image::transitionLayout(
+    VkCommandBuffer commandBuffer,
     VkFormat format,
     VkImageLayout oldLayout,
     VkImageLayout newLayout,
     uint32_t mipLevels)
 {
-    VkCommandBuffer commandBuffer = beginSingleTimeCommands();
-
     VkImageMemoryBarrier2 barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
     barrier.oldLayout = oldLayout;
@@ -238,17 +208,14 @@ void Image::transitionLayout(
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-
-    endSingleTimeCommands(commandBuffer);
 }
 
 void Image::copyBufferToImage(
+    VkCommandBuffer commandBuffer,
     VkBuffer buffer,
     uint32_t width,
     uint32_t height)
 {
-    VkCommandBuffer commandBuffer = beginSingleTimeCommands();
-
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
     region.bufferRowLength = 0;
@@ -268,13 +235,11 @@ void Image::copyBufferToImage(
         m_Image,
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         1,
-        &region
-    );
-
-    endSingleTimeCommands(commandBuffer);
+        &region);
 }
 
 void Image::generateMipmaps(
+    VkCommandBuffer commandBuffer,
     VkFormat imageFormat,
     int32_t texWidth,
     int32_t texHeight,
@@ -284,9 +249,9 @@ void Image::generateMipmaps(
     vkGetPhysicalDeviceFormatProperties(m_PhysicalDevice->handle(), imageFormat, &formatProperties);
 
     if (!(formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
+    {
         throw std::runtime_error("texture image format does not support linear blitting");
-
-    VkCommandBuffer commandBuffer = beginSingleTimeCommands();
+    }
 
     VkImageMemoryBarrier2 barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
@@ -340,12 +305,13 @@ void Image::generateMipmaps(
 
         vkCmdBlitImage(
             commandBuffer,
-            m_Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-            m_Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            m_Image,
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            m_Image,
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             1,
             &blit,
-            VK_FILTER_LINEAR
-        );
+            VK_FILTER_LINEAR);
 
         barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -379,6 +345,4 @@ void Image::generateMipmaps(
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-
-    endSingleTimeCommands(commandBuffer);
 }

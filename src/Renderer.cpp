@@ -59,14 +59,14 @@ Renderer::Renderer(Window& window,
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
         m_LogicalDevice,
-        m_CommandSystem.pool(),
+        m_CommandSystem,
         std::string(TEXTURE_DIR) + "/texture.jpg"
     );
 
     m_Model = Model(
         m_PhysicalDevice,
         m_LogicalDevice,
-        m_CommandSystem.pool(),
+        m_CommandSystem,
         std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf"
     );
 
@@ -397,7 +397,6 @@ void Renderer::createDepthResources()
     m_DepthImage = std::make_unique<Image>(
         m_PhysicalDevice,
         m_LogicalDevice,
-        m_CommandSystem.pool(),
         m_SwapChain.extent().width,
         m_SwapChain.extent().height,
         depthFormat,
@@ -408,12 +407,17 @@ void Renderer::createDepthResources()
         1
     );
 
+    VkCommandBuffer commandBuffer = m_CommandSystem.beginSingleTime();
+
     m_DepthImage->transitionLayout(
+        commandBuffer,
         depthFormat,
         VK_IMAGE_LAYOUT_UNDEFINED,
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
         1
     );
+
+    m_CommandSystem.endSingleTime(commandBuffer);
 }
 
 void Renderer::createUniformBuffers()
