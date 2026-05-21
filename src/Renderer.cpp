@@ -41,7 +41,10 @@ struct LightingCameraBufferObject
 {
     glm::vec4 cameraPosition;
 };
-
+struct ToneMappingPushConstants
+{
+    float exposure;
+};
 struct PushConstantData
 {
     float scale = 1.0f;
@@ -472,7 +475,12 @@ void Renderer::updateCamera(float deltaTime)
 
     m_Camera.setPosition(position);
 }
+float Renderer::CalculateExposure(float aperture,float shutterSpeed, float iso)
+{
+    const float ev100 = std::log2((aperture * aperture) / shutterSpeed * 100.0f / iso);
 
+    return 1.0f / (1.2f * std::pow(2.0f, ev100));
+}
 void Renderer::updateMouseLook()
 {
     double mouseX = 0.0;
@@ -1084,6 +1092,18 @@ void Renderer::recordCommandBuffer(
         &lightingDescriptorSet,
         0,
         nullptr);
+
+    ToneMappingPushConstants pushConstants{};
+
+    pushConstants.exposure = CalculateExposure(m_Aperture,m_ShutterSpeed,m_ISO);
+
+    vkCmdPushConstants(
+        commandBuffer,
+        m_ToneMappingPipeline.layout(),
+        VK_SHADER_STAGE_FRAGMENT_BIT,
+        0,
+        sizeof(ToneMappingPushConstants),
+        &pushConstants);
 
     vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
