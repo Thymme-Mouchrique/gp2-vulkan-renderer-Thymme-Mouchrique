@@ -361,13 +361,9 @@ void Renderer::recreateSwapChain()
     m_DescriptorManager = DescriptorManager{};
 
     cleanupSwapChain();
-
-
-    m_SwapChain.recreate(width, height);
-    m_DepthPrepassPipeline.recreate(m_SwapChain, std::string(SHADER_DIR) + "/depth_prepass.vert.spv", std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
-
     m_CurrentFrame = 0;
 
+    m_SwapChain.recreate(width, height);
     updateProjection();
 
     createDepthResources();
@@ -377,6 +373,10 @@ void Renderer::recreateSwapChain()
         m_SwapChain,
         std::string(SHADER_DIR) + "/vert.spv",
         std::string(SHADER_DIR) + "/frag.spv");
+
+    m_DepthPrepassPipeline.recreate(m_SwapChain, 
+        std::string(SHADER_DIR) + "/depth_prepass.vert.spv", 
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
 
     m_LightingPipeline.recreate(
         m_SwapChain,
