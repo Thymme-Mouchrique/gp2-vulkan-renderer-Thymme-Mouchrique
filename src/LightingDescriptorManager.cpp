@@ -1,0 +1,235 @@
+#include "LightingDescriptorManager.h"
+
+#include <array>
+#include <stdexcept>
+#include <utility>
+
+LightingDescriptorManager::LightingDescriptorManager(
+    LogicalDevice& logicalDevice,
+    VkDescriptorSetLayout descriptorSetLayout,
+    Image& albedoImage,
+    Image& normalImage,
+    Image& materialImage,
+    uint32_t maxFramesInFlight)
+    : m_LogicalDevice(&logicalDevice)
+{
+    createSampler();
+    createDescriptorPool(maxFramesInFlight);
+    createDescriptorSets(
+        descriptorSetLayout,
+        albedoImage,
+        normalImage,
+        materialImage,
+        maxFramesInFlight);
+}
+
+LightingDescriptorManager::~LightingDescriptorManager()
+{
+    cleanup();
+}
+
+LightingDescriptorManager::LightingDescriptorManager(
+    LightingDescriptorManager&& other) noexcept
+{
+    *this = std::move(other);
+}
+
+LightingDescriptorManager& LightingDescriptorManager::operator=(
+    LightingDescriptorManager&& other) noexcept
+{
+    if (this != &other)
+    {
+        cleanup();
+
+        m_LogicalDevice = other.m_LogicalDevice;
+        m_Sampler = other.m_Sampler;
+        m_DescriptorPool = other.m_DescriptorPool;
+        m_DescriptorSets = std::move(other.m_DescriptorSets);
+
+        other.m_LogicalDevice = nullptr;
+        other.m_Sampler = VK_NULL_HANDLE;
+        other.m_DescriptorPool = VK_NULL_HANDLE;
+    }
+
+    return *this;
+}
+
+void LightingDescriptorManager::cleanup()
+{
+    if (!m_LogicalDevice)
+    {
+        return;
+    }
+
+    if (m_DescriptorPool != VK_NULL_HANDLE)
+    {
+        vkDestroyDescriptorPool(
+            m_LogicalDevice->handle(),
+            m_DescriptorPool,
+            nullptr);
+
+        m_DescriptorPool = VK_NULL_HANDLE;
+    }
+
+    if (m_Sampler != VK_NULL_HANDLE)
+    {
+        vkDestroySampler(
+            m_LogicalDevice->handle(),
+            m_Sampler,
+            nullptr);
+
+        m_Sampler = VK_NULL_HANDLE;
+    }
+
+    m_DescriptorSets.clear();
+}
+
+void LightingDescriptorManager::recreate(
+    VkDescriptorSetLayout descriptorSetLayout,
+    Image& albedoImage,
+    Image& normalImage,
+    Image& materialImage,
+    uint32_t maxFramesInFlight)
+{
+    cleanup();
+
+    createSampler();
+    createDescriptorPool(maxFramesInFlight);
+    createDescriptorSets(
+        descriptorSetLayout,
+        albedoImage,
+        normalImage,
+        materialImage,
+        maxFramesInFlight);
+}
+
+void LightingDescriptorManager::createSampler()
+{
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = VK_FILTER_NEAREST;
+    samplerInfo.minFilter = VK_FILTER_NEAREST;
+    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.anisotropyEnable = VK_FALSE;
+    samplerInfo.maxAnisotropy = 1.0f;
+    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+    samplerInfo.compareEnable = VK_FALSE;
+    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = 0.0f;
+    samplerInfo.mipLodBias = 0.0f;
+
+    if (vkCreateSampler(
+        m_LogicalDevice->handle(),
+        &samplerInfo,
+        nullptr,
+        &m_Sampler) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create lighting sampler");
+    }
+}
+
+void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
+{
+    VkDescriptorPoolSize poolSize{};
+    poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    poolSize.descriptorCount = maxFramesInFlight * 3;
+
+    VkDescriptorPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    poolInfo.poolSizeCount = 1;
+    poolInfo.pPoolSizes = &poolSize;
+    poolInfo.maxSets = maxFramesInFlight;
+
+    if (vkCreateDescriptorPool(
+        m_LogicalDevice->handle(),
+        &poolInfo,
+        nullptr,
+        &m_DescriptorPool) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create lighting descriptor pool");
+    }
+}
+
+void LightingDescriptorManager::createDescriptorSets(
+    VkDescriptorSetLayout descriptorSetLayout,
+    Image& albedoImage,
+    Image& normalImage,
+    Image& materialImage,
+    uint32_t maxFramesInFlight)
+{
+    std::vector<VkDescriptorSetLayout> layouts(
+        maxFramesInFlight,
+        descriptorSetLayout);
+
+    VkDescriptorSetAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocInfo.descriptorPool = m_DescriptorPool;
+    allocInfo.descriptorSetCount = maxFramesInFlight;
+    allocInfo.pSetLayouts = layouts.data();
+
+    m_DescriptorSets.resize(maxFramesInFlight);
+
+    if (vkAllocateDescriptorSets(
+        m_LogicalDevice->handle(),
+        &allocInfo,
+        m_DescriptorSets.data()) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to allocate lighting descriptor sets");
+    }
+
+    for (uint32_t i = 0; i < maxFramesInFlight; i++)
+    {
+        VkDescriptorImageInfo albedoInfo{};
+        albedoInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        albedoInfo.imageView = albedoImage.view();
+        albedoInfo.sampler = m_Sampler;
+
+        VkDescriptorImageInfo normalInfo{};
+        normalInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        normalInfo.imageView = normalImage.view();
+        normalInfo.sampler = m_Sampler;
+
+        VkDescriptorImageInfo materialInfo{};
+        materialInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        materialInfo.imageView = materialImage.view();
+        materialInfo.sampler = m_Sampler;
+
+        std::array<VkWriteDescriptorSet, 3> writes{};
+
+        writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[0].dstSet = m_DescriptorSets[i];
+        writes[0].dstBinding = 0;
+        writes[0].dstArrayElement = 0;
+        writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[0].descriptorCount = 1;
+        writes[0].pImageInfo = &albedoInfo;
+
+        writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[1].dstSet = m_DescriptorSets[i];
+        writes[1].dstBinding = 1;
+        writes[1].dstArrayElement = 0;
+        writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[1].descriptorCount = 1;
+        writes[1].pImageInfo = &normalInfo;
+
+        writes[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[2].dstSet = m_DescriptorSets[i];
+        writes[2].dstBinding = 2;
+        writes[2].dstArrayElement = 0;
+        writes[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[2].descriptorCount = 1;
+        writes[2].pImageInfo = &materialInfo;
+
+        vkUpdateDescriptorSets(
+            m_LogicalDevice->handle(),
+            static_cast<uint32_t>(writes.size()),
+            writes.data(),
+            0,
+            nullptr);
+    }
+}

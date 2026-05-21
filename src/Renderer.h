@@ -19,6 +19,8 @@
 #include "Camera.h"
 #include "Model.h"
 #include "VulkanAllocator.h"
+#include "LightingPipeline.h"
+#include "LightingDescriptorManager.h"
 
 class Renderer
 {
@@ -95,6 +97,10 @@ private:
     // Texture
 	std::vector<Texture*> m_TextureRefs;
     std::unique_ptr<Texture> m_Texture;
+
+    // lighting 
+    LightingPipeline m_LightingPipeline;
+    LightingDescriptorManager m_LightingDescriptorManager;
 
     // Depth
     std::unique_ptr<Image> m_DepthImage;

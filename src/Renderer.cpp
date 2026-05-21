@@ -63,11 +63,11 @@ Renderer::Renderer(
         std::string(SHADER_DIR) + "/vert.spv",
         std::string(SHADER_DIR) + "/frag.spv");
 
-    /*m_LightingPipeline = Pipeline(
-        logicalDevice,
+    m_LightingPipeline = LightingPipeline(
+        m_LogicalDevice,
         m_SwapChain,
         std::string(SHADER_DIR) + "/fullscreen.vert.spv",
-        std::string(SHADER_DIR) + "/lighting.frag.spv");*/
+        std::string(SHADER_DIR) + "/lighting.frag.spv");
 
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,
@@ -106,6 +106,14 @@ Renderer::Renderer(
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
         m_TextureRefs,
+        MAX_FRAMES_IN_FLIGHT);
+
+    m_LightingDescriptorManager = LightingDescriptorManager(
+        m_LogicalDevice,
+        m_LightingPipeline.descriptorSetLayout(),
+        *m_GBufferAlbedo,
+        *m_GBufferNormal,
+        *m_GBufferMaterial,
         MAX_FRAMES_IN_FLIGHT);
 
     m_SyncObjects = SyncObjects(
@@ -284,6 +292,7 @@ void Renderer::recreateSwapChain()
         MAX_FRAMES_IN_FLIGHT);
 }
 
+
 void Renderer::updateCamera(float deltaTime)
 {
     const float speed = 5.0f;
@@ -420,6 +429,7 @@ void Renderer::cleanup()
 {
     vkDeviceWaitIdle(m_LogicalDevice.handle());
 
+    m_LightingDescriptorManager = LightingDescriptorManager{};
     m_DescriptorManager = DescriptorManager{};
 
     cleanupSwapChain();
@@ -432,6 +442,7 @@ void Renderer::cleanup()
 
     m_UniformBuffers.clear();
 
+    m_LightingPipeline = LightingPipeline{};
     m_Pipeline = Pipeline{};
 
     m_SyncObjects = SyncObjects{};
@@ -563,6 +574,7 @@ void Renderer::createGBufferResources()
 
     m_CommandSystem.endSingleTime(commandBuffer);
 }
+
 void Renderer::transitionImage(
     VkCommandBuffer commandBuffer,
     VkImage image,
@@ -608,6 +620,22 @@ void Renderer::transitionImage(
         barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     }
+    else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
     else
     {
         throw std::runtime_error("unsupported image transition");
@@ -620,6 +648,8 @@ void Renderer::transitionImage(
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
 }
+
+
 void Renderer::createUniformBuffers()
 {
     VkDeviceSize bufferSize = sizeof(UniformBufferObject);
@@ -749,7 +779,7 @@ void Renderer::recordCommandBuffer(
         VK_PIPELINE_BIND_POINT_GRAPHICS,
         m_Pipeline.handle());
 
-    VkDescriptorSet descriptorSet =
+    VkDescriptorSet geometryDescriptorSet =
         m_DescriptorManager.set(m_CurrentFrame);
 
     vkCmdBindDescriptorSets(
@@ -758,7 +788,7 @@ void Renderer::recordCommandBuffer(
         m_Pipeline.layout(),
         0,
         1,
-        &descriptorSet,
+        &geometryDescriptorSet,
         0,
         nullptr);
 
@@ -774,61 +804,95 @@ void Renderer::recordCommandBuffer(
         m_GBufferAlbedo->handle(),
         VK_IMAGE_ASPECT_COLOR_BIT,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    transitionImage(
+        commandBuffer,
+        m_GBufferNormal->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    transitionImage(
+        commandBuffer,
+        m_GBufferMaterial->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
     transitionSwapChainImage(
         commandBuffer,
         imageIndex,
         VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-    VkImageBlit blit{};
-    blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    blit.srcSubresource.mipLevel = 0;
-    blit.srcSubresource.baseArrayLayer = 0;
-    blit.srcSubresource.layerCount = 1;
-    blit.srcOffsets[0] = { 0, 0, 0 };
-    blit.srcOffsets[1] =
-    {
-        static_cast<int32_t>(m_SwapChain.extent().width),
-        static_cast<int32_t>(m_SwapChain.extent().height),
-        1
-    };
+    VkRenderingAttachmentInfo swapchainAttachment{};
+    swapchainAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    swapchainAttachment.imageView = m_SwapChain.imageViews()[imageIndex];
+    swapchainAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    swapchainAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    swapchainAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    swapchainAttachment.clearValue = clearColor;
 
-    blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    blit.dstSubresource.mipLevel = 0;
-    blit.dstSubresource.baseArrayLayer = 0;
-    blit.dstSubresource.layerCount = 1;
-    blit.dstOffsets[0] = { 0, 0, 0 };
-    blit.dstOffsets[1] =
-    {
-        static_cast<int32_t>(m_SwapChain.extent().width),
-        static_cast<int32_t>(m_SwapChain.extent().height),
-        1
-    };
+    VkRenderingInfo lightingRenderingInfo{};
+    lightingRenderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    lightingRenderingInfo.renderArea.offset = { 0, 0 };
+    lightingRenderingInfo.renderArea.extent = m_SwapChain.extent();
+    lightingRenderingInfo.layerCount = 1;
+    lightingRenderingInfo.colorAttachmentCount = 1;
+    lightingRenderingInfo.pColorAttachments = &swapchainAttachment;
+    lightingRenderingInfo.pDepthAttachment = nullptr;
 
-    vkCmdBlitImage(
+    vkCmdBeginRendering(commandBuffer, &lightingRenderingInfo);
+
+    vkCmdBindPipeline(
         commandBuffer,
-        m_GBufferAlbedo->handle(),
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        m_SwapChain.images()[imageIndex],
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_LightingPipeline.handle());
+
+    VkDescriptorSet lightingDescriptorSet =
+        m_LightingDescriptorManager.set(m_CurrentFrame);
+
+    vkCmdBindDescriptorSets(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_LightingPipeline.layout(),
+        0,
         1,
-        &blit,
-        VK_FILTER_NEAREST);
+        &lightingDescriptorSet,
+        0,
+        nullptr);
+
+    vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+    vkCmdEndRendering(commandBuffer);
+
+    transitionSwapChainImage(
+        commandBuffer,
+        imageIndex,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 
     transitionImage(
         commandBuffer,
         m_GBufferAlbedo->handle(),
         VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-    transitionSwapChainImage(
+    transitionImage(
         commandBuffer,
-        imageIndex,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+        m_GBufferNormal->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionImage(
+        commandBuffer,
+        m_GBufferMaterial->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
     {
