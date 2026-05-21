@@ -101,7 +101,7 @@ add_executable(${PROJECT_NAME}
 
     src/Model.h
     src/Model.cpp
- "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp" "src/ToneMappingPipeline.h" "src/ToneMappingPipeline.cpp" "src/ToneMappingDescriptorManager.h" "src/ToneMappingDescriptorManager.cpp" "src/DepthPrepassPipeline.h" "src/DepthPrepassPipeline.cpp")
+ "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp" "src/ToneMappingPipeline.h" "src/ToneMappingPipeline.cpp" "src/ToneMappingDescriptorManager.h" "src/ToneMappingDescriptorManager.cpp" "src/DepthPrepassPipeline.h" "src/DepthPrepassPipeline.cpp" "src/LightingSystem.h" "src/LightingSystem.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src

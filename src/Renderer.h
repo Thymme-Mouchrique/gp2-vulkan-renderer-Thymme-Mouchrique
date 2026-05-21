@@ -26,7 +26,7 @@
 #include "ToneMappingDescriptorManager.h"
 
 #include "DepthPrepassPipeline.h"
-
+#include "LightingSystem.h"
 class Renderer
 {
 public:
@@ -46,11 +46,6 @@ private:
     void createGBufferResources();
 
     void createUniformBuffers();
-    void createLightBuffers();
-    void createLightingCameraBuffers();
-
-    void updateLightBuffer(uint32_t currentImage);
-    void updateLightingCameraBuffer(uint32_t currentImage);
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -100,8 +95,8 @@ private:
     
     // buffers
     std::vector<Buffer> m_UniformBuffers;
-    std::vector<Buffer> m_LightBuffers;
-    std::vector<Buffer> m_LightingCameraBuffers;
+
+    LightingSystem m_LightingSystem;
 
     // Descriptors
     DescriptorManager m_DescriptorManager;

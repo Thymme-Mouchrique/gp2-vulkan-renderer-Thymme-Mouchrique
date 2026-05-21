@@ -30,10 +30,7 @@ public:
     VkPipeline handle() const { return m_GraphicsPipeline; }
     VkDescriptorSetLayout descriptorSetLayout() const { return m_DescriptorSetLayout; }
 
-    void recreate(
-        SwapChain& swapChain,
-        const std::string& vertexShaderPath,
-        const std::string& fragmentShaderPath);
+    void recreate(SwapChain& swapChain,const std::string& vertexShaderPath, const std::string& fragmentShaderPath);
 
 private:
     void cleanup();
