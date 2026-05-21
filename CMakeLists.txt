@@ -124,30 +124,54 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 set(SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(COMPILED_SHADER_DIR "${CMAKE_BINARY_DIR}/compiled_shaders")
 
-set(VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
-set(FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
+set(GEOMETRY_VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
+set(GEOMETRY_FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
+set(FULLSCREEN_VERT_SHADER "${SHADER_SOURCE_DIR}/fullscreen.vert")
+set(LIGHTING_FRAG_SHADER "${SHADER_SOURCE_DIR}/lighting.frag")
 
-set(VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
-set(FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
+set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
+set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
+set(FULLSCREEN_VERT_SPV "${COMPILED_SHADER_DIR}/fullscreen.vert.spv")
+set(LIGHTING_FRAG_SPV "${COMPILED_SHADER_DIR}/lighting.frag.spv")
 
 add_custom_command(
-    OUTPUT "${VERT_SPV}"
+    OUTPUT "${GEOMETRY_VERT_SPV}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${VERT_SHADER}" -o "${VERT_SPV}"
-    DEPENDS "${VERT_SHADER}"
-    COMMENT "Compiling vertex shader"
+    COMMAND ${GLSLC} "${GEOMETRY_VERT_SHADER}" -o "${GEOMETRY_VERT_SPV}"
+    DEPENDS "${GEOMETRY_VERT_SHADER}"
+    COMMENT "Compiling geometry vertex shader"
 )
 
 add_custom_command(
-    OUTPUT "${FRAG_SPV}"
+    OUTPUT "${GEOMETRY_FRAG_SPV}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${FRAG_SHADER}" -o "${FRAG_SPV}"
-    DEPENDS "${FRAG_SHADER}"
-    COMMENT "Compiling fragment shader"
+    COMMAND ${GLSLC} "${GEOMETRY_FRAG_SHADER}" -o "${GEOMETRY_FRAG_SPV}"
+    DEPENDS "${GEOMETRY_FRAG_SHADER}"
+    COMMENT "Compiling geometry fragment shader"
+)
+
+add_custom_command(
+    OUTPUT "${FULLSCREEN_VERT_SPV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+    COMMAND ${GLSLC} "${FULLSCREEN_VERT_SHADER}" -o "${FULLSCREEN_VERT_SPV}"
+    DEPENDS "${FULLSCREEN_VERT_SHADER}"
+    COMMENT "Compiling fullscreen vertex shader"
+)
+
+add_custom_command(
+    OUTPUT "${LIGHTING_FRAG_SPV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+    COMMAND ${GLSLC} "${LIGHTING_FRAG_SHADER}" -o "${LIGHTING_FRAG_SPV}"
+    DEPENDS "${LIGHTING_FRAG_SHADER}"
+    COMMENT "Compiling lighting fragment shader"
 )
 
 add_custom_target(compile_shaders ALL
-    DEPENDS "${VERT_SPV}" "${FRAG_SPV}"
+    DEPENDS
+        "${GEOMETRY_VERT_SPV}"
+        "${GEOMETRY_FRAG_SPV}"
+        "${FULLSCREEN_VERT_SPV}"
+        "${LIGHTING_FRAG_SPV}"
 )
 
 add_dependencies(${PROJECT_NAME} compile_shaders)
@@ -157,10 +181,18 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${VERT_SPV}"
+            "${GEOMETRY_VERT_SPV}"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/vert.spv"
 
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${FRAG_SPV}"
+            "${GEOMETRY_FRAG_SPV}"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${FULLSCREEN_VERT_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/fullscreen.vert.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${LIGHTING_FRAG_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/lighting.frag.spv"
 )

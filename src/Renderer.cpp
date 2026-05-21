@@ -42,12 +42,7 @@ Renderer::Renderer(
     m_PhysicalDevice(physicalDevice),
     m_LogicalDevice(logicalDevice),
     m_Surface(surface),
-    m_SwapChain(
-        physicalDevice,
-        logicalDevice,
-        surface,
-        window.width(),
-        window.height())
+    m_SwapChain(physicalDevice,logicalDevice,surface,window.width(),window.height())
 {
     m_CommandSystem = CommandSystem(
         m_LogicalDevice,
@@ -67,6 +62,12 @@ Renderer::Renderer(
         m_SwapChain,
         std::string(SHADER_DIR) + "/vert.spv",
         std::string(SHADER_DIR) + "/frag.spv");
+
+    /*m_LightingPipeline = Pipeline(
+        logicalDevice,
+        m_SwapChain,
+        std::string(SHADER_DIR) + "/fullscreen.vert.spv",
+        std::string(SHADER_DIR) + "/lighting.frag.spv");*/
 
     m_Texture = std::make_unique<Texture>(
         m_PhysicalDevice,

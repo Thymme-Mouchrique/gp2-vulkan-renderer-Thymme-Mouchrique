@@ -69,6 +69,9 @@ private:
     // Render pipeline
     Pipeline m_Pipeline;
 
+    //lighting pipeline
+    //Pipeline m_LightingPipeline;
+
     // Command system
     CommandSystem m_CommandSystem;
 
