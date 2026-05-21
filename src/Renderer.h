@@ -38,10 +38,7 @@ public:
     void cleanup();
     void recreateSwapChain();
 
-    void updateCamera(float deltaTime);
     float CalculateExposure(float aperture, float shutterSpeed, float iso);
-    
-    void updateMouseLook();
 private:
     void createDepthResources();
     void createGBufferResources();
@@ -134,17 +131,7 @@ private:
     // cam
     //TODO: move camera values into camera class
     Camera m_Camera;
-    float m_Fov = 60.0f;
-
-    float m_Aperture = 2.8f;
-    float m_ShutterSpeed = 1.0f / 30.0f;
-    float m_ISO = 1600.0f;
-
+   
     void updateProjection();
-
     float m_LastFrameTime = 0.0f;
-
-    bool m_FirstMouse = true;
-    double m_LastMouseX = 0.0;
-    double m_LastMouseY = 0.0;
 };

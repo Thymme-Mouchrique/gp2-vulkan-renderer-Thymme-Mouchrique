@@ -31,10 +31,19 @@ struct PointLight
     glm::vec4 color;
 };
 
+struct DirectionalLight
+{
+    glm::vec4 direction;
+    glm::vec4 color;
+};
+
 struct LightBufferObject
 {
     PointLight lights[4];
+    DirectionalLight directionalLight;
+
     int lightCount = 0;
+    int useDirectionalLight = 1;
 };
 
 struct LightingCameraBufferObject
@@ -130,6 +139,7 @@ Renderer::Renderer(
 
     m_Camera.setPosition({ 10.0f, 1.5f, 0.0f });
     m_Camera.setRotation(0.0f, -glm::pi<float>());
+
     updateProjection();
 
     createUniformBuffers();
@@ -192,11 +202,7 @@ void Renderer::drawFrame()
 
     if (scroll != 0.0f)
     {
-        const float minFov = 1.0f;
-        const float maxFov = 160.0f;
-
-        m_Fov -= scroll * 2.0f;
-        m_Fov = std::clamp(m_Fov, minFov, maxFov);
+        m_Camera.updateScroll(scroll);
         updateProjection();
     }
 
@@ -243,8 +249,8 @@ void Renderer::drawFrame()
     float deltaTime = currentTime - m_LastFrameTime;
     m_LastFrameTime = currentTime;
 
-    updateMouseLook();
-    updateCamera(deltaTime);
+    m_Camera.updateMouseLook(m_Window);
+    m_Camera.updateMovement(m_Window, deltaTime);
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
     updateLightBuffer(static_cast<uint32_t>(m_CurrentFrame));
@@ -397,141 +403,18 @@ void Renderer::recreateSwapChain()
         m_SwapChain.imageCount());
 }
 
-void Renderer::updateCamera(float deltaTime)
-{
-    const float speed = 5.0f;
-
-    glm::vec3 position = m_Camera.position();
-
-    float yaw = m_Camera.yaw();
-
-    glm::vec3 forward
-    {
-        std::cos(yaw),
-        0.0f,
-        std::sin(yaw)
-    };
-
-    glm::vec3 right
-    {
-        -forward.z,
-        0.0f,
-        forward.x
-    };
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_W) == GLFW_PRESS)
-    {
-        position += forward * speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_S) == GLFW_PRESS)
-    {
-        position -= forward * speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_D) == GLFW_PRESS)
-    {
-        position += right * speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_A) == GLFW_PRESS)
-    {
-        position -= right * speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_E) == GLFW_PRESS)
-    {
-        position.y += speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
-    {
-        position.y -= speed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
-    {
-        glfwSetInputMode(
-            m_Window.handle(),
-            GLFW_CURSOR,
-            GLFW_CURSOR_NORMAL);
-    }
-
-    const int focused =
-        glfwGetWindowAttrib(m_Window.handle(), GLFW_FOCUSED);
-
-    const int hovered =
-        glfwGetWindowAttrib(m_Window.handle(), GLFW_HOVERED);
-
-    if (focused &&
-        hovered &&
-        glfwGetMouseButton(m_Window.handle(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
-    {
-        glfwSetInputMode(
-            m_Window.handle(),
-            GLFW_CURSOR,
-            GLFW_CURSOR_DISABLED);
-    }
-
-    m_Camera.setPosition(position);
-}
 float Renderer::CalculateExposure(float aperture,float shutterSpeed, float iso)
 {
     const float ev100 = std::log2((aperture * aperture) / shutterSpeed * 100.0f / iso);
 
     return 1.0f / (1.2f * std::pow(2.0f, ev100));
 }
-void Renderer::updateMouseLook()
-{
-    double mouseX = 0.0;
-    double mouseY = 0.0;
-
-    glfwGetCursorPos(m_Window.handle(), &mouseX, &mouseY);
-
-    if (m_FirstMouse)
-    {
-        m_LastMouseX = mouseX;
-        m_LastMouseY = mouseY;
-        m_FirstMouse = false;
-    }
-
-    float offsetX = static_cast<float>(mouseX - m_LastMouseX);
-    float offsetY = static_cast<float>(m_LastMouseY - mouseY);
-
-    m_LastMouseX = mouseX;
-    m_LastMouseY = mouseY;
-
-    const float sensitivity = 0.0025f;
-
-    float yaw = m_Camera.yaw();
-    float pitch = m_Camera.pitch();
-
-    yaw += offsetX * sensitivity;
-    pitch += offsetY * sensitivity;
-
-    const float limit = 1.55f;
-
-    if (pitch > limit)
-    {
-        pitch = limit;
-    }
-
-    if (pitch < -limit)
-    {
-        pitch = -limit;
-    }
-
-    m_Camera.setRotation(pitch, yaw);
-}
 
 void Renderer::updateProjection()
 {
-    m_Camera.setPerspective(
-        glm::radians(m_Fov),
+    m_Camera.updateProjection(
         static_cast<float>(m_SwapChain.extent().width) /
-        static_cast<float>(m_SwapChain.extent().height),
-        0.1f,
-        10000.0f);
+        static_cast<float>(m_SwapChain.extent().height));
 }
 
 void Renderer::cleanup()
@@ -862,11 +745,13 @@ void Renderer::createLightingCameraBuffers()
         m_LightingCameraBuffers.push_back(std::move(buffer));
     }
 }
+
 void Renderer::updateLightBuffer(uint32_t currentImage)
 {
     LightBufferObject lightBuffer{};
 
     lightBuffer.lightCount = 4;
+    lightBuffer.useDirectionalLight = 1;
 
     lightBuffer.lights[0].position = glm::vec4(0.0f, 4.0f, 0.0f, 1.0f);
     lightBuffer.lights[0].color = glm::vec4(20.0f, 12.0f, 8.0f, 1.0f);
@@ -880,10 +765,17 @@ void Renderer::updateLightBuffer(uint32_t currentImage)
     lightBuffer.lights[3].position = glm::vec4(0.0f, 2.0f, 4.0f, 1.0f);
     lightBuffer.lights[3].color = glm::vec4(8.0f, 20.0f, 8.0f, 1.0f);
 
+    lightBuffer.directionalLight.direction =
+        glm::vec4(glm::normalize(glm::vec3(-0.577f, -0.577f, -0.577f)), 0.0f);
+
+    lightBuffer.directionalLight.color =
+        glm::vec4(1.5f, 1.45f, 1.35f, 1.0f);
+
     m_LightBuffers[currentImage].write(
         &lightBuffer,
         sizeof(lightBuffer));
 }
+
 void Renderer::updateLightingCameraBuffer(uint32_t currentImage)
 {
     LightingCameraBufferObject cameraBuffer{};
@@ -1093,17 +985,6 @@ void Renderer::recordCommandBuffer(
         0,
         nullptr);
 
-    ToneMappingPushConstants pushConstants{};
-
-    pushConstants.exposure = CalculateExposure(m_Aperture,m_ShutterSpeed,m_ISO);
-
-    vkCmdPushConstants(
-        commandBuffer,
-        m_ToneMappingPipeline.layout(),
-        VK_SHADER_STAGE_FRAGMENT_BIT,
-        0,
-        sizeof(ToneMappingPushConstants),
-        &pushConstants);
 
     vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
@@ -1158,6 +1039,22 @@ void Renderer::recordCommandBuffer(
         &toneMappingDescriptorSet,
         0,
         nullptr);
+
+    ToneMappingPushConstants pushConstants{};
+
+    pushConstants.exposure =
+        CalculateExposure(
+            m_Camera.aperture(),
+            m_Camera.shutterSpeed(),
+            m_Camera.iso());
+
+    vkCmdPushConstants(
+        commandBuffer,
+        m_ToneMappingPipeline.layout(),
+        VK_SHADER_STAGE_FRAGMENT_BIT,
+        0,
+        sizeof(ToneMappingPushConstants),
+        &pushConstants);
 
     vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 

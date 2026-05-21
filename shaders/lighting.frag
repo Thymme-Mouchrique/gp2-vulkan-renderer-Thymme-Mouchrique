@@ -16,10 +16,19 @@ struct PointLight
     vec4 color;
 };
 
+struct DirectionalLight
+{
+    vec4 direction;
+    vec4 color;
+};
+
 layout(std430, binding = 4) readonly buffer LightBuffer
 {
     PointLight lights[4];
+    DirectionalLight directionalLight;
+
     int lightCount;
+    int useDirectionalLight;
 } lightBuffer;
 
 layout(location = 0) out vec4 outColor;
@@ -55,10 +64,10 @@ float GeometrySmith(vec3 normal, vec3 viewDirection, vec3 lightDirection, float 
     float nDotV = max(dot(normal, viewDirection), 0.0);
     float nDotL = max(dot(normal, lightDirection), 0.0);
 
-    float ggx1 = GeometrySchlickGGX(nDotV, roughness);
-    float ggx2 = GeometrySchlickGGX(nDotL, roughness);
+    float ggxView = GeometrySchlickGGX(nDotV, roughness);
+    float ggxLight = GeometrySchlickGGX(nDotL, roughness);
 
-    return ggx1 * ggx2;
+    return ggxView * ggxLight;
 }
 
 vec3 FresnelSchlick(float cosTheta, vec3 f0)
@@ -66,21 +75,39 @@ vec3 FresnelSchlick(float cosTheta, vec3 f0)
     return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
+vec3 CalculateBRDF(vec3 albedo, vec3 normal, vec3 viewDirection, vec3 lightDirection, vec3 radiance, float metallic, float roughness)
+{
+    vec3 halfway = normalize(viewDirection + lightDirection);
+
+    vec3 f0 = vec3(0.04);
+    f0 = mix(f0, albedo, metallic);
+
+    float ndf = DistributionGGX(normal, halfway, roughness);
+    float geometry = GeometrySmith(normal, viewDirection, lightDirection, roughness);
+    vec3 fresnel = FresnelSchlick(max(dot(halfway, viewDirection), 0.0), f0);
+
+    vec3 numerator = ndf * geometry * fresnel;
+    float denominator = 4.0 * max(dot(normal, viewDirection), 0.0) * max(dot(normal, lightDirection), 0.0);
+
+    vec3 specular = numerator / max(denominator, 0.0001);
+
+    vec3 kS = fresnel;
+    vec3 kD = vec3(1.0) - kS;
+    kD *= 1.0 - metallic;
+
+    float nDotL = max(dot(normal, lightDirection), 0.0);
+
+    return (kD * albedo / PI + specular) * radiance * nDotL;
+}
+
 void main()
 {
     ivec2 pixelCoord = ivec2(gl_FragCoord.xy);
 
-    vec3 albedo =
-        texelFetch(gAlbedo, pixelCoord, 0).rgb;
-
-    vec3 normal =
-        texelFetch(gNormal, pixelCoord, 0).rgb;
-
-    vec4 material =
-        texelFetch(gMaterial, pixelCoord, 0);
-
-    vec3 worldPosition =
-        texelFetch(gPosition, pixelCoord, 0).xyz;
+    vec3 albedo = texelFetch(gAlbedo, pixelCoord, 0).rgb;
+    vec3 normal = texelFetch(gNormal, pixelCoord, 0).rgb;
+    vec4 material = texelFetch(gMaterial, pixelCoord, 0);
+    vec3 worldPosition = texelFetch(gPosition, pixelCoord, 0).xyz;
 
     normal = normalize(normal * 2.0 - 1.0);
 
@@ -89,10 +116,15 @@ void main()
 
     vec3 viewDirection = normalize(cameraData.cameraPosition.xyz - worldPosition);
 
-    vec3 f0 = vec3(0.04);
-    f0 = mix(f0, albedo, metallic);
-
     vec3 finalLighting = vec3(0.0);
+
+    if (lightBuffer.useDirectionalLight == 1)
+    {
+        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction.xyz);
+        vec3 radiance = lightBuffer.directionalLight.color.rgb;
+
+        finalLighting += CalculateBRDF(albedo, normal, viewDirection, lightDirection, radiance, metallic, roughness);
+    }
 
     int count = min(lightBuffer.lightCount, 4);
 
@@ -102,36 +134,11 @@ void main()
         vec3 lightColor = lightBuffer.lights[i].color.rgb;
 
         vec3 lightDirection = normalize(lightPosition - worldPosition);
-        vec3 halfway = normalize(viewDirection + lightDirection);
-
         float distance = length(lightPosition - worldPosition);
         float attenuation = 1.0 / max(distance * distance, 0.01);
-
         vec3 radiance = lightColor * attenuation;
 
-        float ndf = DistributionGGX(normal, halfway, roughness);
-        float geometry = GeometrySmith(normal, viewDirection, lightDirection, roughness);
-        vec3 fresnel = FresnelSchlick(max(dot(halfway, viewDirection), 0.0), f0);
-
-        vec3 numerator = ndf * geometry * fresnel;
-
-        float denominator =
-            4.0 *
-            max(dot(normal, viewDirection), 0.0) *
-            max(dot(normal, lightDirection), 0.0);
-
-        vec3 specular = numerator / max(denominator, 0.0001);
-
-        vec3 kS = fresnel;
-        vec3 kD = vec3(1.0) - kS;
-        kD *= 1.0 - metallic;
-
-        float nDotL = max(dot(normal, lightDirection), 0.0);
-
-        finalLighting +=
-            (kD * albedo / PI + specular) *
-            radiance *
-            nDotL;
+        finalLighting += CalculateBRDF(albedo, normal, viewDirection, lightDirection, radiance, metallic, roughness);
     }
 
     vec3 ambient = albedo * 0.003;
