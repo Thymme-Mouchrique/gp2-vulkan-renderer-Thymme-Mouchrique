@@ -124,6 +124,26 @@ Renderer::Renderer(
 
 void Renderer::drawFrame()
 {
+    int framebufferWidth = 0;
+    int framebufferHeight = 0;
+
+    glfwGetFramebufferSize(
+        m_Window.handle(),
+        &framebufferWidth,
+        &framebufferHeight);
+
+    if (framebufferWidth == 0 || framebufferHeight == 0)
+    {
+        return;
+    }
+
+    if (static_cast<uint32_t>(framebufferWidth) != m_SwapChain.extent().width ||
+        static_cast<uint32_t>(framebufferHeight) != m_SwapChain.extent().height)
+    {
+        recreateSwapChain();
+        return;
+    }
+
     float scroll = m_Window.consumeScrollOffsetY();
 
     if (scroll != 0.0f)
@@ -271,9 +291,14 @@ void Renderer::recreateSwapChain()
 
     vkDeviceWaitIdle(m_LogicalDevice.handle());
 
+    m_LightingDescriptorManager = LightingDescriptorManager{};
+    m_DescriptorManager = DescriptorManager{};
+
     cleanupSwapChain();
 
     m_SwapChain.recreate(width, height);
+
+    m_CurrentFrame = 0;
 
     updateProjection();
 
@@ -285,13 +310,31 @@ void Renderer::recreateSwapChain()
         std::string(SHADER_DIR) + "/vert.spv",
         std::string(SHADER_DIR) + "/frag.spv");
 
-    m_DescriptorManager.recreate(
+    m_LightingPipeline.recreate(
+        m_SwapChain,
+        std::string(SHADER_DIR) + "/fullscreen.vert.spv",
+        std::string(SHADER_DIR) + "/lighting.frag.spv");
+
+    m_DescriptorManager = DescriptorManager(
+        m_LogicalDevice,
         m_Pipeline.descriptorSetLayout(),
         m_UniformBuffers,
         m_TextureRefs,
         MAX_FRAMES_IN_FLIGHT);
-}
 
+    m_LightingDescriptorManager = LightingDescriptorManager(
+        m_LogicalDevice,
+        m_LightingPipeline.descriptorSetLayout(),
+        *m_GBufferAlbedo,
+        *m_GBufferNormal,
+        *m_GBufferMaterial,
+        MAX_FRAMES_IN_FLIGHT);
+
+    m_SyncObjects = SyncObjects(
+        m_LogicalDevice,
+        MAX_FRAMES_IN_FLIGHT,
+        m_SwapChain.imageCount());
+}
 
 void Renderer::updateCamera(float deltaTime)
 {
