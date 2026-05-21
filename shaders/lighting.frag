@@ -10,31 +10,19 @@ layout(location = 0) out vec4 outColor;
 
 void main()
 {
-    vec3 albedo =
-        texture(gAlbedo, fragUV).rgb;
+    vec3 albedo = texture(gAlbedo, fragUV).rgb;
 
-    vec3 normal =
-        texture(gNormal, fragUV).rgb;
-
+    vec3 normal = texture(gNormal, fragUV).xyz;
     normal = normalize(normal * 2.0 - 1.0);
 
-    float roughness =
-        texture(gMaterial, fragUV).r;
+    vec3 lightDirection = normalize(vec3(-1.0, -1.0, -0.5));
 
-    vec3 lightDir =
-        normalize(vec3(-0.5, -1.0, -0.3));
+    float NdotL = max(dot(normal, -lightDirection), 0.0);
 
-    float NdotL =
-        max(dot(normal, -lightDir), 0.0);
+    vec3 ambient = albedo * 0.05;
+    vec3 diffuse = albedo * NdotL * 4.0;
 
-    vec3 ambient =
-        albedo * 0.1;
+    vec3 lighting = ambient + diffuse;  
 
-    vec3 diffuse =
-        albedo * NdotL;
-
-    vec3 finalColor =
-        ambient + diffuse;
-
-    outColor = vec4(finalColor, 1.0);
+    outColor = vec4(lighting, 1.0);
 }

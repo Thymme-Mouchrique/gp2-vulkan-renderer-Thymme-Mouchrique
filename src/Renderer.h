@@ -22,6 +22,9 @@
 #include "LightingPipeline.h"
 #include "LightingDescriptorManager.h"
 
+#include "ToneMappingPipeline.h"
+#include "ToneMappingDescriptorManager.h"
+
 class Renderer
 {
 public:
@@ -102,6 +105,10 @@ private:
     LightingPipeline m_LightingPipeline;
     LightingDescriptorManager m_LightingDescriptorManager;
 
+    // tone mapping 
+    ToneMappingPipeline m_ToneMappingPipeline;
+    ToneMappingDescriptorManager m_ToneMappingDescriptorManager;
+
     // Depth
     std::unique_ptr<Image> m_DepthImage;
 
@@ -109,6 +116,7 @@ private:
     std::unique_ptr<Image> m_GBufferAlbedo;
     std::unique_ptr<Image> m_GBufferNormal;
     std::unique_ptr<Image> m_GBufferMaterial;
+    std::unique_ptr<Image> m_GBufferPosition;
     std::unique_ptr<Image> m_HDRColor;
 
     // cam

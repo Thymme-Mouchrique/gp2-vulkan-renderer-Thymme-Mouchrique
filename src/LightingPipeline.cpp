@@ -235,7 +235,7 @@ void LightingPipeline::createGraphicsPipeline(
     depthStencil.depthBoundsTestEnable = VK_FALSE;
     depthStencil.stencilTestEnable = VK_FALSE;
 
-    VkFormat colorFormat = swapChain.imageFormat();
+    VkFormat colorFormat = VK_FORMAT_R32G32B32A32_SFLOAT;
 
     VkPipelineRenderingCreateInfo renderingInfo{};
     renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;

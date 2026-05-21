@@ -215,7 +215,7 @@ void Pipeline::createGraphicsPipeline(
     multisampling.sampleShadingEnable = VK_FALSE;
     multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
-    std::array<VkPipelineColorBlendAttachmentState, 3> colorBlendAttachments{};
+    std::array<VkPipelineColorBlendAttachmentState, 4> colorBlendAttachments{};
 
     for (auto& attachment : colorBlendAttachments)
     {
@@ -269,11 +269,12 @@ void Pipeline::createGraphicsPipeline(
     depthStencil.depthBoundsTestEnable = VK_FALSE;
     depthStencil.stencilTestEnable = VK_FALSE;
 
-    std::array<VkFormat, 3> colorFormats =
+    std::array<VkFormat, 4> colorFormats =
     {
         VK_FORMAT_R8G8B8A8_SRGB,
         VK_FORMAT_R16G16B16A16_SFLOAT,
-        VK_FORMAT_R8G8B8A8_UNORM
+        VK_FORMAT_R8G8B8A8_UNORM,
+        VK_FORMAT_R16G16B16A16_SFLOAT
     };
 
     VkFormat depthFormat = VK_FORMAT_D32_SFLOAT;

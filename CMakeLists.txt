@@ -101,7 +101,7 @@ add_executable(${PROJECT_NAME}
 
     src/Model.h
     src/Model.cpp
- "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp")
+ "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp" "src/ToneMappingPipeline.h" "src/ToneMappingPipeline.cpp" "src/ToneMappingDescriptorManager.h" "src/ToneMappingDescriptorManager.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
@@ -128,11 +128,13 @@ set(GEOMETRY_VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
 set(GEOMETRY_FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
 set(FULLSCREEN_VERT_SHADER "${SHADER_SOURCE_DIR}/fullscreen.vert")
 set(LIGHTING_FRAG_SHADER "${SHADER_SOURCE_DIR}/lighting.frag")
+set(TONEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/tonemap.frag")
 
 set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
 set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
 set(FULLSCREEN_VERT_SPV "${COMPILED_SHADER_DIR}/fullscreen.vert.spv")
 set(LIGHTING_FRAG_SPV "${COMPILED_SHADER_DIR}/lighting.frag.spv")
+set(TONEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/tonemap.frag.spv")
 
 add_custom_command(
     OUTPUT "${GEOMETRY_VERT_SPV}"
@@ -166,12 +168,21 @@ add_custom_command(
     COMMENT "Compiling lighting fragment shader"
 )
 
+add_custom_command(
+    OUTPUT "${TONEMAP_FRAG_SPV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+    COMMAND ${GLSLC} "${TONEMAP_FRAG_SHADER}" -o "${TONEMAP_FRAG_SPV}"
+    DEPENDS "${TONEMAP_FRAG_SHADER}"
+    COMMENT "Compiling tonemap fragment shader"
+)
+
 add_custom_target(compile_shaders ALL
     DEPENDS
         "${GEOMETRY_VERT_SPV}"
         "${GEOMETRY_FRAG_SPV}"
         "${FULLSCREEN_VERT_SPV}"
         "${LIGHTING_FRAG_SPV}"
+        "${TONEMAP_FRAG_SPV}"
 )
 
 add_dependencies(${PROJECT_NAME} compile_shaders)
@@ -195,4 +206,8 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${LIGHTING_FRAG_SPV}"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/lighting.frag.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${TONEMAP_FRAG_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/tonemap.frag.spv"
 )
