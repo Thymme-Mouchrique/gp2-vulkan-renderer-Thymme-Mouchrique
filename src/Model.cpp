@@ -3,36 +3,18 @@
 #include <cstdint>
 #include <filesystem>
 #include <stdexcept>
+#include <string>
+#include <vector>
+#include <functional>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #define TINYGLTF_NO_IMAGE_WRITE
 #include <tiny_gltf.h>
-
-VkFormat getTextureFormatForGltfTexture(
-    const tinygltf::Model& gltfModel,
-    int textureIndex)
-{
-    for (const tinygltf::Material& material : gltfModel.materials)
-    {
-        if (material.pbrMetallicRoughness.baseColorTexture.index == textureIndex)
-        {
-            return VK_FORMAT_R8G8B8A8_SRGB;
-        }
-
-        if (material.pbrMetallicRoughness.metallicRoughnessTexture.index == textureIndex)
-        {
-            return VK_FORMAT_R8G8B8A8_UNORM;
-        }
-
-        if (material.normalTexture.index == textureIndex)
-        {
-            return VK_FORMAT_R8G8B8A8_UNORM;
-        }
-    }
-
-    return VK_FORMAT_R8G8B8A8_SRGB;
-}
 
 namespace
 {
@@ -51,20 +33,131 @@ namespace
         int hasNormalTexture = 0;
     };
 
-    template<typename T>
-    const T* getAccessorData(
-        const tinygltf::Model& model,
-        const tinygltf::Accessor& accessor)
+    VkFormat getTextureFormatForGltfTexture(
+        const tinygltf::Model& gltfModel,
+        int textureIndex)
     {
+        for (const tinygltf::Material& material : gltfModel.materials)
+        {
+            if (material.pbrMetallicRoughness.baseColorTexture.index == textureIndex)
+            {
+                return VK_FORMAT_R8G8B8A8_SRGB;
+            }
+
+            if (material.pbrMetallicRoughness.metallicRoughnessTexture.index == textureIndex)
+            {
+                return VK_FORMAT_R8G8B8A8_UNORM;
+            }
+
+            if (material.normalTexture.index == textureIndex)
+            {
+                return VK_FORMAT_R8G8B8A8_UNORM;
+            }
+        }
+
+        return VK_FORMAT_R8G8B8A8_SRGB;
+    }
+
+    const unsigned char* getAccessorElementPointer(
+        const tinygltf::Model& model,
+        const tinygltf::Accessor& accessor,
+        size_t index)
+    {
+        if (accessor.bufferView < 0)
+        {
+            throw std::runtime_error("glTF accessor has no buffer view");
+        }
+
         const tinygltf::BufferView& view =
             model.bufferViews[accessor.bufferView];
 
         const tinygltf::Buffer& buffer =
             model.buffers[view.buffer];
 
-        const size_t offset = view.byteOffset + accessor.byteOffset;
+        const size_t stride =
+            accessor.ByteStride(view);
 
-        return reinterpret_cast<const T*>(buffer.data.data() + offset);
+        const size_t offset =
+            view.byteOffset +
+            accessor.byteOffset +
+            index * stride;
+
+        return buffer.data.data() + offset;
+    }
+
+    template<typename T>
+    T readScalarAccessorElement(
+        const tinygltf::Model& model,
+        const tinygltf::Accessor& accessor,
+        size_t index)
+    {
+        const unsigned char* ptr =
+            getAccessorElementPointer(model, accessor, index);
+
+        return *reinterpret_cast<const T*>(ptr);
+    }
+
+    glm::mat4 getNodeTransform(const tinygltf::Node& node)
+    {
+        glm::mat4 transform{ 1.0f };
+
+        if (node.matrix.size() == 16)
+        {
+            transform[0][0] = static_cast<float>(node.matrix[0]);
+            transform[0][1] = static_cast<float>(node.matrix[1]);
+            transform[0][2] = static_cast<float>(node.matrix[2]);
+            transform[0][3] = static_cast<float>(node.matrix[3]);
+
+            transform[1][0] = static_cast<float>(node.matrix[4]);
+            transform[1][1] = static_cast<float>(node.matrix[5]);
+            transform[1][2] = static_cast<float>(node.matrix[6]);
+            transform[1][3] = static_cast<float>(node.matrix[7]);
+
+            transform[2][0] = static_cast<float>(node.matrix[8]);
+            transform[2][1] = static_cast<float>(node.matrix[9]);
+            transform[2][2] = static_cast<float>(node.matrix[10]);
+            transform[2][3] = static_cast<float>(node.matrix[11]);
+
+            transform[3][0] = static_cast<float>(node.matrix[12]);
+            transform[3][1] = static_cast<float>(node.matrix[13]);
+            transform[3][2] = static_cast<float>(node.matrix[14]);
+            transform[3][3] = static_cast<float>(node.matrix[15]);
+
+            return transform;
+        }
+
+        if (node.translation.size() == 3)
+        {
+            transform = glm::translate(
+                transform,
+                glm::vec3(
+                    static_cast<float>(node.translation[0]),
+                    static_cast<float>(node.translation[1]),
+                    static_cast<float>(node.translation[2])));
+        }
+
+        if (node.rotation.size() == 4)
+        {
+            glm::quat rotation(
+                static_cast<float>(node.rotation[3]),
+                static_cast<float>(node.rotation[0]),
+                static_cast<float>(node.rotation[1]),
+                static_cast<float>(node.rotation[2]));
+
+            transform *= glm::mat4_cast(rotation);
+        }
+
+        if (node.scale.size() == 3)
+        {
+            transform = glm::scale(
+                transform,
+                glm::vec3(
+                    static_cast<float>(node.scale[0]),
+                    static_cast<float>(node.scale[1]),
+                    static_cast<float>(node.scale[2])));
+        }
+
+        return transform;
     }
 
     std::string getDirectory(const std::string& path)
@@ -125,25 +218,16 @@ void Model::loadFromGltf(
 
     if (gltfPath.ends_with(".glb"))
     {
-        loaded = loader.LoadBinaryFromFile(
-            &gltfModel,
-            &error,
-            &warning,
-            gltfPath);
+        loaded = loader.LoadBinaryFromFile(&gltfModel, &error, &warning, gltfPath);
     }
     else
     {
-        loaded = loader.LoadASCIIFromFile(
-            &gltfModel,
-            &error,
-            &warning,
-            gltfPath);
+        loaded = loader.LoadASCIIFromFile(&gltfModel, &error, &warning, gltfPath);
     }
 
     if (!loaded)
     {
-        throw std::runtime_error(
-            "failed to load glTF model: " + gltfPath + " " + error);
+        throw std::runtime_error("failed to load glTF model: " + gltfPath + " " + error);
     }
 
     const std::string directory = getDirectory(gltfPath);
@@ -153,7 +237,8 @@ void Model::loadFromGltf(
         logicalDevice,
         commandSystem,
         allocator,
-        std::string(TEXTURE_DIR) + "/texture.jpg"));
+        std::string(TEXTURE_DIR) + "/texture.jpg",
+        VK_FORMAT_R8G8B8A8_SRGB));
 
     m_TextureRefs.push_back(m_Textures.back().get());
 
@@ -161,12 +246,13 @@ void Model::loadFromGltf(
     {
         const tinygltf::Texture& gltfTexture = gltfModel.textures[textureIndex];
 
-        const VkFormat textureFormat = getTextureFormatForGltfTexture(gltfModel, static_cast<int>(textureIndex));
-
         if (gltfTexture.source < 0)
         {
             continue;
         }
+
+        const VkFormat textureFormat =
+            getTextureFormatForGltfTexture(gltfModel, static_cast<int>(textureIndex));
 
         const tinygltf::Image& image =
             gltfModel.images[gltfTexture.source];
@@ -204,55 +290,46 @@ void Model::loadFromGltf(
         }
     }
 
-    for (const tinygltf::Mesh& gltfMesh : gltfModel.meshes)
-    {
-        for (const tinygltf::Primitive& primitive : gltfMesh.primitives)
+    auto processPrimitive =
+        [&](const tinygltf::Primitive& primitive, const glm::mat4& nodeTransform)
         {
             if (primitive.mode != TINYGLTF_MODE_TRIANGLES)
             {
-                continue;
+                return;
             }
 
             if (!primitive.attributes.contains("POSITION"))
             {
-                continue;
+                return;
             }
 
             const tinygltf::Accessor& posAccessor =
                 gltfModel.accessors[primitive.attributes.at("POSITION")];
 
-            const float* positions =
-                getAccessorData<float>(gltfModel, posAccessor);
-
-            const float* uvs = nullptr;
+            const tinygltf::Accessor* uvAccessor = nullptr;
+            const tinygltf::Accessor* normalAccessor = nullptr;
+            const tinygltf::Accessor* tangentAccessor = nullptr;
 
             if (primitive.attributes.contains("TEXCOORD_0"))
             {
-                const tinygltf::Accessor& uvAccessor =
-                    gltfModel.accessors[primitive.attributes.at("TEXCOORD_0")];
-
-                uvs = getAccessorData<float>(gltfModel, uvAccessor);
+                uvAccessor =
+                    &gltfModel.accessors[primitive.attributes.at("TEXCOORD_0")];
             }
-
-            const float* normals = nullptr;
 
             if (primitive.attributes.contains("NORMAL"))
             {
-                const tinygltf::Accessor& normalAccessor =
-                    gltfModel.accessors[primitive.attributes.at("NORMAL")];
-
-                normals = getAccessorData<float>(gltfModel, normalAccessor);
+                normalAccessor =
+                    &gltfModel.accessors[primitive.attributes.at("NORMAL")];
             }
-
-            const float* tangents = nullptr;
 
             if (primitive.attributes.contains("TANGENT"))
             {
-                const tinygltf::Accessor& tangentAccessor =
-                    gltfModel.accessors[primitive.attributes.at("TANGENT")];
-
-                tangents = getAccessorData<float>(gltfModel, tangentAccessor);
+                tangentAccessor =
+                    &gltfModel.accessors[primitive.attributes.at("TANGENT")];
             }
+
+            glm::mat3 normalMatrix =
+                glm::transpose(glm::inverse(glm::mat3(nodeTransform)));
 
             std::vector<Vertex> vertices;
             vertices.reserve(posAccessor.count);
@@ -261,18 +338,29 @@ void Model::loadFromGltf(
             {
                 Vertex v{};
 
-                v.pos[0] = positions[i * 3 + 0];
-                v.pos[1] = positions[i * 3 + 1];
-                v.pos[2] = positions[i * 3 + 2];
+                const float* position =
+                    reinterpret_cast<const float*>(
+                        getAccessorElementPointer(gltfModel, posAccessor, i));
+
+                glm::vec4 transformedPosition =
+                    nodeTransform * glm::vec4(position[0], position[1], position[2], 1.0f);
+
+                v.pos[0] = transformedPosition.x;
+                v.pos[1] = transformedPosition.y;
+                v.pos[2] = transformedPosition.z;
 
                 v.color[0] = 1.0f;
                 v.color[1] = 1.0f;
                 v.color[2] = 1.0f;
 
-                if (uvs)
+                if (uvAccessor)
                 {
-                    v.uv[0] = uvs[i * 2 + 0];
-                    v.uv[1] = uvs[i * 2 + 1];
+                    const float* uv =
+                        reinterpret_cast<const float*>(
+                            getAccessorElementPointer(gltfModel, *uvAccessor, i));
+
+                    v.uv[0] = uv[0];
+                    v.uv[1] = uv[1];
                 }
                 else
                 {
@@ -280,11 +368,18 @@ void Model::loadFromGltf(
                     v.uv[1] = 0.0f;
                 }
 
-                if (normals)
+                if (normalAccessor)
                 {
-                    v.normal[0] = normals[i * 3 + 0];
-                    v.normal[1] = normals[i * 3 + 1];
-                    v.normal[2] = normals[i * 3 + 2];
+                    const float* normal =
+                        reinterpret_cast<const float*>(
+                            getAccessorElementPointer(gltfModel, *normalAccessor, i));
+
+                    glm::vec3 transformedNormal =
+                        glm::normalize(normalMatrix * glm::vec3(normal[0], normal[1], normal[2]));
+
+                    v.normal[0] = transformedNormal.x;
+                    v.normal[1] = transformedNormal.y;
+                    v.normal[2] = transformedNormal.z;
                 }
                 else
                 {
@@ -293,12 +388,19 @@ void Model::loadFromGltf(
                     v.normal[2] = 1.0f;
                 }
 
-                if (tangents)
+                if (tangentAccessor)
                 {
-                    v.tangent[0] = tangents[i * 4 + 0];
-                    v.tangent[1] = tangents[i * 4 + 1];
-                    v.tangent[2] = tangents[i * 4 + 2];
-                    v.tangent[3] = tangents[i * 4 + 3];
+                    const float* tangent =
+                        reinterpret_cast<const float*>(
+                            getAccessorElementPointer(gltfModel, *tangentAccessor, i));
+
+                    glm::vec3 transformedTangent =
+                        glm::normalize(normalMatrix * glm::vec3(tangent[0], tangent[1], tangent[2]));
+
+                    v.tangent[0] = transformedTangent.x;
+                    v.tangent[1] = transformedTangent.y;
+                    v.tangent[2] = transformedTangent.z;
+                    v.tangent[3] = tangent[3];
                 }
                 else
                 {
@@ -318,12 +420,6 @@ void Model::loadFromGltf(
                 const tinygltf::Accessor& indexAccessor =
                     gltfModel.accessors[primitive.indices];
 
-                const unsigned char* data =
-                    reinterpret_cast<const unsigned char*>(
-                        getAccessorData<unsigned char>(
-                            gltfModel,
-                            indexAccessor));
-
                 indices.reserve(indexAccessor.count);
 
                 for (size_t i = 0; i < indexAccessor.count; i++)
@@ -332,30 +428,29 @@ void Model::loadFromGltf(
                     {
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
                         indices.push_back(
-                            reinterpret_cast<const uint16_t*>(data)[i]);
+                            static_cast<uint32_t>(
+                                readScalarAccessorElement<uint16_t>(gltfModel, indexAccessor, i)));
                         break;
 
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
                         indices.push_back(
-                            reinterpret_cast<const uint32_t*>(data)[i]);
+                            readScalarAccessorElement<uint32_t>(gltfModel, indexAccessor, i));
                         break;
 
                     case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
                         indices.push_back(
-                            reinterpret_cast<const uint8_t*>(data)[i]);
+                            static_cast<uint32_t>(
+                                readScalarAccessorElement<uint8_t>(gltfModel, indexAccessor, i)));
                         break;
 
                     default:
-                        throw std::runtime_error(
-                            "unsupported glTF index component type");
+                        throw std::runtime_error("unsupported glTF index component type");
                     }
                 }
             }
             else
             {
-                for (uint32_t i = 0;
-                    i < static_cast<uint32_t>(vertices.size());
-                    i++)
+                for (uint32_t i = 0; i < static_cast<uint32_t>(vertices.size()); i++)
                 {
                     indices.push_back(i);
                 }
@@ -363,18 +458,13 @@ void Model::loadFromGltf(
 
             Primitive out{};
 
-            out.mesh = Mesh(
-                allocator,
-                vertices,
-                indices);
+            out.mesh = Mesh(allocator, vertices, indices);
 
             out.albedoTextureIndex =
                 getBaseColorTextureIndex(gltfModel, primitive.material);
 
             out.metallicRoughnessTextureIndex =
-                getMetallicRoughnessTextureIndex(
-                    gltfModel,
-                    primitive.material);
+                getMetallicRoughnessTextureIndex(gltfModel, primitive.material);
 
             if (primitive.material >= 0)
             {
@@ -394,18 +484,60 @@ void Model::loadFromGltf(
                 out.metallicRoughnessTextureIndex >= 0;
 
             out.normalTextureIndex =
-                getNormalTextureIndex(
-                    gltfModel,
-                    primitive.material);
+                getNormalTextureIndex(gltfModel, primitive.material);
 
             out.hasNormalTexture =
                 out.normalTextureIndex >= 0;
 
             m_Primitives.push_back(std::move(out));
-        }
+        };
+
+    std::function<void(int, const glm::mat4&)> processNode =
+        [&](int nodeIndex, const glm::mat4& parentTransform)
+        {
+            const tinygltf::Node& node =
+                gltfModel.nodes[nodeIndex];
+
+            glm::mat4 nodeTransform =
+                parentTransform * getNodeTransform(node);
+
+            if (node.mesh >= 0)
+            {
+                const tinygltf::Mesh& mesh =
+                    gltfModel.meshes[node.mesh];
+
+                for (const tinygltf::Primitive& primitive : mesh.primitives)
+                {
+                    processPrimitive(primitive, nodeTransform);
+                }
+            }
+
+            for (int childIndex : node.children)
+            {
+                processNode(childIndex, nodeTransform);
+            }
+        };
+
+    int sceneIndex = gltfModel.defaultScene;
+
+    if (sceneIndex < 0)
+    {
+        sceneIndex = 0;
+    }
+
+    if (sceneIndex >= static_cast<int>(gltfModel.scenes.size()))
+    {
+        throw std::runtime_error("glTF model has no valid scene");
+    }
+
+    const tinygltf::Scene& scene =
+        gltfModel.scenes[sceneIndex];
+
+    for (int nodeIndex : scene.nodes)
+    {
+        processNode(nodeIndex, glm::mat4(1.0f));
     }
 }
-
 
 int Model::getBaseColorTextureIndex(
     const tinygltf::Model& gltfModel,
@@ -427,47 +559,6 @@ int Model::getBaseColorTextureIndex(
     return material.pbrMetallicRoughness.baseColorTexture.index + 1;
 }
 
-void Model::draw(
-    VkCommandBuffer commandBuffer,
-    VkPipelineLayout pipelineLayout) const
-{
-    for (const Primitive& primitive : m_Primitives)
-    {
-        PushConstantData push{};
-
-        push.scale = 0.01f;
-
-        push.albedoTextureIndex =
-            primitive.albedoTextureIndex;
-
-        push.metallicRoughnessTextureIndex =
-            primitive.metallicRoughnessTextureIndex;
-
-        push.metallicFactor =
-            primitive.metallicFactor;
-
-        push.roughnessFactor =
-            primitive.roughnessFactor;
-
-        push.hasMetallicRoughnessTexture =
-            primitive.hasMetallicRoughnessTexture ? 1 : 0;
-
-        push.normalTextureIndex = primitive.normalTextureIndex;
-        push.hasNormalTexture = primitive.hasNormalTexture ? 1 : 0;
-
-        vkCmdPushConstants(
-            commandBuffer,
-            pipelineLayout,
-            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-            0,
-            sizeof(PushConstantData),
-            &push);
-
-        primitive.mesh.bind(commandBuffer);
-        primitive.mesh.draw(commandBuffer);
-    }
-}
-
 int Model::getMetallicRoughnessTextureIndex(
     const tinygltf::Model& gltfModel,
     int materialIndex) const
@@ -480,17 +571,17 @@ int Model::getMetallicRoughnessTextureIndex(
     const tinygltf::Material& material =
         gltfModel.materials[materialIndex];
 
-    if (material.pbrMetallicRoughness
-        .metallicRoughnessTexture.index < 0)
+    if (material.pbrMetallicRoughness.metallicRoughnessTexture.index < 0)
     {
         return -1;
     }
 
-    return material.pbrMetallicRoughness
-        .metallicRoughnessTexture.index + 1;
+    return material.pbrMetallicRoughness.metallicRoughnessTexture.index + 1;
 }
 
-int Model::getNormalTextureIndex( const tinygltf::Model& gltfModel,int materialIndex) const
+int Model::getNormalTextureIndex(
+    const tinygltf::Model& gltfModel,
+    int materialIndex) const
 {
     if (materialIndex < 0)
     {
@@ -506,4 +597,48 @@ int Model::getNormalTextureIndex( const tinygltf::Model& gltfModel,int materialI
     }
 
     return material.normalTexture.index + 1;
+}
+
+void Model::draw(
+    VkCommandBuffer commandBuffer,
+    VkPipelineLayout pipelineLayout) const
+{
+    for (const Primitive& primitive : m_Primitives)
+    {
+        PushConstantData push{};
+
+        push.scale = 1.0f;
+
+        push.albedoTextureIndex =
+            primitive.albedoTextureIndex;
+
+        push.metallicRoughnessTextureIndex =
+            primitive.metallicRoughnessTextureIndex;
+
+        push.normalTextureIndex =
+            primitive.normalTextureIndex;
+
+        push.metallicFactor =
+            primitive.metallicFactor;
+
+        push.roughnessFactor =
+            primitive.roughnessFactor;
+
+        push.hasMetallicRoughnessTexture =
+            primitive.hasMetallicRoughnessTexture ? 1 : 0;
+
+        push.hasNormalTexture =
+            primitive.hasNormalTexture ? 1 : 0;
+
+        vkCmdPushConstants(
+            commandBuffer,
+            pipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+            0,
+            sizeof(PushConstantData),
+            &push);
+
+        primitive.mesh.bind(commandBuffer);
+        primitive.mesh.draw(commandBuffer);
+    }
 }

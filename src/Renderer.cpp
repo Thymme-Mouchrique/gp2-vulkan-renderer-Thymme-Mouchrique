@@ -133,6 +133,7 @@ Renderer::Renderer(
         m_CommandSystem,
         m_Allocator,
         std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf");
+        //std::string(ASSET_DIR) + "/3DProj/1GD29_Mouchrique_Thymme_Retake.gltf");
 
     m_TextureRefs.clear();
 
