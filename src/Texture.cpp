@@ -15,13 +15,14 @@ Texture::Texture(
     LogicalDevice& logicalDevice,
     CommandSystem& commandSystem,
     VulkanAllocator& allocator,
-    const std::string& filename)
+    const std::string& filename,
+    VkFormat format)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
     m_CommandSystem(&commandSystem),
     m_Allocator(&allocator)
 {
-    createTextureImage(filename);
+    createTextureImage(filename, format);
     createTextureSampler();
 }
 
@@ -33,13 +34,14 @@ Texture::Texture(
     const unsigned char* pixels,
     int width,
     int height,
-    int channels)
+    int channels,
+    VkFormat format)
     : m_PhysicalDevice(&physicalDevice),
     m_LogicalDevice(&logicalDevice),
     m_CommandSystem(&commandSystem),
-	m_Allocator(&allocator)
+    m_Allocator(&allocator)
 {
-    createTextureImageFromMemory(pixels, width, height, channels);
+    createTextureImageFromMemory(pixels, width, height, channels, format);
     createTextureSampler();
 }
 
@@ -92,7 +94,9 @@ void Texture::cleanup()
     }
 }
 
-void Texture::createTextureImage(const std::string& filename)
+void Texture::createTextureImage(
+    const std::string& filename,
+    VkFormat format)
 {
     int texWidth = 0;
     int texHeight = 0;
@@ -110,7 +114,7 @@ void Texture::createTextureImage(const std::string& filename)
         throw std::runtime_error("failed to load texture image: " + filename);
     }
 
-    createTextureImageFromMemory(pixels, texWidth, texHeight, 4);
+    createTextureImageFromMemory(pixels, texWidth, texHeight, 4, format);
 
     stbi_image_free(pixels);
 }
@@ -119,7 +123,8 @@ void Texture::createTextureImageFromMemory(
     const unsigned char* pixels,
     int texWidth,
     int texHeight,
-    int texChannels)
+    int texChannels,
+    VkFormat format)
 {
     std::vector<unsigned char> rgba;
     const unsigned char* src = pixels;
@@ -205,7 +210,7 @@ void Texture::createTextureImageFromMemory(
         *m_LogicalDevice,
         m_Width,
         m_Height,
-        VK_FORMAT_R8G8B8A8_SRGB,
+        format,
         VK_IMAGE_TILING_OPTIMAL,
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
         VK_IMAGE_USAGE_TRANSFER_DST_BIT |
@@ -218,7 +223,7 @@ void Texture::createTextureImageFromMemory(
 
     m_Image.transitionLayout(
         commandBuffer,
-        VK_FORMAT_R8G8B8A8_SRGB,
+        format,
         VK_IMAGE_LAYOUT_UNDEFINED,
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         m_MipLevels);
@@ -231,7 +236,7 @@ void Texture::createTextureImageFromMemory(
 
     m_Image.generateMipmaps(
         commandBuffer,
-        VK_FORMAT_R8G8B8A8_SRGB,
+        format,
         texWidth,
         texHeight,
         m_MipLevels);

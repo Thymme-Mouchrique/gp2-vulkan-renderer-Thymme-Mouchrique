@@ -15,11 +15,13 @@ namespace
 
         int albedoTextureIndex = 0;
         int metallicRoughnessTextureIndex = 0;
+        int normalTextureIndex = 0;
 
         float metallicFactor = 1.0f;
         float roughnessFactor = 1.0f;
 
         int hasMetallicRoughnessTexture = 0;
+        int hasNormalTexture = 0;
     };
 }
 

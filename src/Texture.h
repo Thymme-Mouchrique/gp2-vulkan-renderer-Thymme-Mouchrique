@@ -19,7 +19,8 @@ public:
         LogicalDevice& logicalDevice,
         CommandSystem& commandSystem,
         VulkanAllocator& allocator,
-        const std::string& filename);
+        const std::string& filename,
+        VkFormat format = VK_FORMAT_R8G8B8A8_SRGB);
 
     Texture(
         PhysicalDevice& physicalDevice,
@@ -29,7 +30,8 @@ public:
         const unsigned char* pixels,
         int width,
         int height,
-        int channels);
+        int channels,
+        VkFormat format = VK_FORMAT_R8G8B8A8_SRGB);
 
     ~Texture();
 
@@ -45,12 +47,13 @@ public:
 private:
     void cleanup();
 
-    void createTextureImage(const std::string& filename);
+    void createTextureImage(const std::string& filename, VkFormat format);
     void createTextureImageFromMemory(
         const unsigned char* pixels,
         int width,
         int height,
-        int channels);
+        int channels,
+        VkFormat format);
 
     void createTextureSampler();
 

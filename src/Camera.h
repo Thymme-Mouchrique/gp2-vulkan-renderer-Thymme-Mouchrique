@@ -38,7 +38,7 @@ private:
 
     float m_Aperture = 2.8f;
     float m_ShutterSpeed = 1.0f / 30.0f;
-    float m_ISO = 1600.0f;
+    float m_ISO = 1600.f;
 
     bool m_FirstMouse = true;
     double m_LastMouseX = 0.0;

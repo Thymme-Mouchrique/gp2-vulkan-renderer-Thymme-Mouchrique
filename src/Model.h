@@ -34,9 +34,7 @@ public:
     Model(Model&&) noexcept = default;
     Model& operator=(Model&&) noexcept = default;
 
-    void draw(
-        VkCommandBuffer commandBuffer,
-        VkPipelineLayout pipelineLayout) const;
+    void draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout) const;
 
     const std::vector<Texture*>& textureRefs() const
     {
@@ -50,6 +48,9 @@ private:
 
         int albedoTextureIndex = 0;
         int metallicRoughnessTextureIndex = 0;
+
+        int normalTextureIndex = -1;
+        bool hasNormalTexture = false;
 
         float metallicFactor = 1.0f;
         float roughnessFactor = 1.0f;
@@ -72,6 +73,8 @@ private:
     int getMetallicRoughnessTextureIndex(
         const tinygltf::Model& gltfModel,
         int materialIndex) const;
+
+    int getNormalTextureIndex( const tinygltf::Model& gltfModel, int materialIndex) const;
 private:
     std::vector<Primitive> m_Primitives;
 

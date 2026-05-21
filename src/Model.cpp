@@ -9,6 +9,31 @@
 #define TINYGLTF_NO_IMAGE_WRITE
 #include <tiny_gltf.h>
 
+VkFormat getTextureFormatForGltfTexture(
+    const tinygltf::Model& gltfModel,
+    int textureIndex)
+{
+    for (const tinygltf::Material& material : gltfModel.materials)
+    {
+        if (material.pbrMetallicRoughness.baseColorTexture.index == textureIndex)
+        {
+            return VK_FORMAT_R8G8B8A8_SRGB;
+        }
+
+        if (material.pbrMetallicRoughness.metallicRoughnessTexture.index == textureIndex)
+        {
+            return VK_FORMAT_R8G8B8A8_UNORM;
+        }
+
+        if (material.normalTexture.index == textureIndex)
+        {
+            return VK_FORMAT_R8G8B8A8_UNORM;
+        }
+    }
+
+    return VK_FORMAT_R8G8B8A8_SRGB;
+}
+
 namespace
 {
     struct PushConstantData
@@ -17,11 +42,13 @@ namespace
 
         int albedoTextureIndex = 0;
         int metallicRoughnessTextureIndex = 0;
+        int normalTextureIndex = 0;
 
         float metallicFactor = 1.0f;
         float roughnessFactor = 1.0f;
 
         int hasMetallicRoughnessTexture = 0;
+        int hasNormalTexture = 0;
     };
 
     template<typename T>
@@ -130,8 +157,12 @@ void Model::loadFromGltf(
 
     m_TextureRefs.push_back(m_Textures.back().get());
 
-    for (const tinygltf::Texture& gltfTexture : gltfModel.textures)
+    for (size_t textureIndex = 0; textureIndex < gltfModel.textures.size(); textureIndex++)
     {
+        const tinygltf::Texture& gltfTexture = gltfModel.textures[textureIndex];
+
+        const VkFormat textureFormat = getTextureFormatForGltfTexture(gltfModel, static_cast<int>(textureIndex));
+
         if (gltfTexture.source < 0)
         {
             continue;
@@ -150,7 +181,8 @@ void Model::loadFromGltf(
                 image.image.data(),
                 image.width,
                 image.height,
-                image.component));
+                image.component,
+                textureFormat));
         }
         else if (!image.uri.empty())
         {
@@ -162,7 +194,8 @@ void Model::loadFromGltf(
                 logicalDevice,
                 commandSystem,
                 allocator,
-                texturePath));
+                texturePath,
+                textureFormat));
         }
 
         if (!m_Textures.empty())
@@ -211,6 +244,16 @@ void Model::loadFromGltf(
                 normals = getAccessorData<float>(gltfModel, normalAccessor);
             }
 
+            const float* tangents = nullptr;
+
+            if (primitive.attributes.contains("TANGENT"))
+            {
+                const tinygltf::Accessor& tangentAccessor =
+                    gltfModel.accessors[primitive.attributes.at("TANGENT")];
+
+                tangents = getAccessorData<float>(gltfModel, tangentAccessor);
+            }
+
             std::vector<Vertex> vertices;
             vertices.reserve(posAccessor.count);
 
@@ -248,6 +291,21 @@ void Model::loadFromGltf(
                     v.normal[0] = 0.0f;
                     v.normal[1] = 0.0f;
                     v.normal[2] = 1.0f;
+                }
+
+                if (tangents)
+                {
+                    v.tangent[0] = tangents[i * 4 + 0];
+                    v.tangent[1] = tangents[i * 4 + 1];
+                    v.tangent[2] = tangents[i * 4 + 2];
+                    v.tangent[3] = tangents[i * 4 + 3];
+                }
+                else
+                {
+                    v.tangent[0] = 1.0f;
+                    v.tangent[1] = 0.0f;
+                    v.tangent[2] = 0.0f;
+                    v.tangent[3] = 1.0f;
                 }
 
                 vertices.push_back(v);
@@ -335,6 +393,13 @@ void Model::loadFromGltf(
             out.hasMetallicRoughnessTexture =
                 out.metallicRoughnessTextureIndex >= 0;
 
+            out.normalTextureIndex =
+                getNormalTextureIndex(
+                    gltfModel,
+                    primitive.material);
+
+            out.hasNormalTexture =
+                out.normalTextureIndex >= 0;
 
             m_Primitives.push_back(std::move(out));
         }
@@ -387,6 +452,9 @@ void Model::draw(
         push.hasMetallicRoughnessTexture =
             primitive.hasMetallicRoughnessTexture ? 1 : 0;
 
+        push.normalTextureIndex = primitive.normalTextureIndex;
+        push.hasNormalTexture = primitive.hasNormalTexture ? 1 : 0;
+
         vkCmdPushConstants(
             commandBuffer,
             pipelineLayout,
@@ -420,4 +488,22 @@ int Model::getMetallicRoughnessTextureIndex(
 
     return material.pbrMetallicRoughness
         .metallicRoughnessTexture.index + 1;
+}
+
+int Model::getNormalTextureIndex( const tinygltf::Model& gltfModel,int materialIndex) const
+{
+    if (materialIndex < 0)
+    {
+        return -1;
+    }
+
+    const tinygltf::Material& material =
+        gltfModel.materials[materialIndex];
+
+    if (material.normalTexture.index < 0)
+    {
+        return -1;
+    }
+
+    return material.normalTexture.index + 1;
 }
