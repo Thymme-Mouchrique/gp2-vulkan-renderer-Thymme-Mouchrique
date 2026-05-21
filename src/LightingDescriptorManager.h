@@ -21,6 +21,7 @@ public:
         Image& materialImage,
         Image& positionImage,
         const std::vector<Buffer>& lightBuffers,
+        const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
 
     ~LightingDescriptorManager();
@@ -31,7 +32,10 @@ public:
     LightingDescriptorManager(LightingDescriptorManager&& other) noexcept;
     LightingDescriptorManager& operator=(LightingDescriptorManager&& other) noexcept;
 
-    VkDescriptorSet set(uint32_t frameIndex) const { return m_DescriptorSets[frameIndex]; }
+    VkDescriptorSet set(uint32_t frameIndex) const
+    {
+        return m_DescriptorSets[frameIndex];
+    }
 
     void recreate(
         VkDescriptorSetLayout descriptorSetLayout,
@@ -40,6 +44,7 @@ public:
         Image& materialImage,
         Image& positionImage,
         const std::vector<Buffer>& lightBuffers,
+        const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
 
 private:
@@ -55,6 +60,7 @@ private:
         Image& materialImage,
         Image& positionImage,
         const std::vector<Buffer>& lightBuffers,
+        const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
 
 private:
@@ -62,5 +68,6 @@ private:
 
     VkSampler m_Sampler = VK_NULL_HANDLE;
     VkDescriptorPool m_DescriptorPool = VK_NULL_HANDLE;
+
     std::vector<VkDescriptorSet> m_DescriptorSets;
 };

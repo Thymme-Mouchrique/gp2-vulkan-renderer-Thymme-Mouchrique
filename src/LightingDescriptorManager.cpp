@@ -12,6 +12,7 @@ LightingDescriptorManager::LightingDescriptorManager(
     Image& materialImage,
     Image& positionImage,
     const std::vector<Buffer>& lightBuffers,
+    const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
     : m_LogicalDevice(&logicalDevice)
 {
@@ -25,6 +26,7 @@ LightingDescriptorManager::LightingDescriptorManager(
         materialImage,
         positionImage,
         lightBuffers,
+        lightingCameraBuffers,
         maxFramesInFlight);
 }
 
@@ -96,6 +98,7 @@ void LightingDescriptorManager::recreate(
     Image& materialImage,
     Image& positionImage,
     const std::vector<Buffer>& lightBuffers,
+    const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
 {
     cleanup();
@@ -110,6 +113,7 @@ void LightingDescriptorManager::recreate(
         materialImage,
         positionImage,
         lightBuffers,
+        lightingCameraBuffers,
         maxFramesInFlight);
 }
 
@@ -119,19 +123,22 @@ void LightingDescriptorManager::createSampler()
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = VK_FILTER_NEAREST;
     samplerInfo.minFilter = VK_FILTER_NEAREST;
+
     samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+
     samplerInfo.anisotropyEnable = VK_FALSE;
     samplerInfo.maxAnisotropy = 1.0f;
+
     samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+
     samplerInfo.unnormalizedCoordinates = VK_FALSE;
+
     samplerInfo.compareEnable = VK_FALSE;
     samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+
     samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    samplerInfo.minLod = 0.0f;
-    samplerInfo.maxLod = 0.0f;
-    samplerInfo.mipLodBias = 0.0f;
 
     if (vkCreateSampler(
         m_LogicalDevice->handle(),
@@ -145,7 +152,7 @@ void LightingDescriptorManager::createSampler()
 
 void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
 {
-    std::array<VkDescriptorPoolSize, 2> poolSizes{};
+    std::array<VkDescriptorPoolSize, 3> poolSizes{};
 
     poolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     poolSizes[0].descriptorCount = maxFramesInFlight * 4;
@@ -153,9 +160,14 @@ void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
     poolSizes[1].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     poolSizes[1].descriptorCount = maxFramesInFlight;
 
+    poolSizes[2].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    poolSizes[2].descriptorCount = maxFramesInFlight;
+
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
+    poolInfo.poolSizeCount =
+        static_cast<uint32_t>(poolSizes.size());
+
     poolInfo.pPoolSizes = poolSizes.data();
     poolInfo.maxSets = maxFramesInFlight;
 
@@ -165,10 +177,10 @@ void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
         nullptr,
         &m_DescriptorPool) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create lighting descriptor pool");
+        throw std::runtime_error(
+            "failed to create lighting descriptor pool");
     }
 }
-
 void LightingDescriptorManager::createDescriptorSets(
     VkDescriptorSetLayout descriptorSetLayout,
     Image& albedoImage,
@@ -176,6 +188,7 @@ void LightingDescriptorManager::createDescriptorSets(
     Image& materialImage,
     Image& positionImage,
     const std::vector<Buffer>& lightBuffers,
+    const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
 {
     std::vector<VkDescriptorSetLayout> layouts(
@@ -225,7 +238,14 @@ void LightingDescriptorManager::createDescriptorSets(
         lightBufferInfo.offset = 0;
         lightBufferInfo.range = lightBuffers[i].size();
 
-        std::array<VkWriteDescriptorSet, 5> writes{};
+        VkDescriptorBufferInfo lightingCameraBufferInfo{};
+        lightingCameraBufferInfo.buffer =
+            lightingCameraBuffers[i].handle();
+        lightingCameraBufferInfo.offset = 0;
+        lightingCameraBufferInfo.range =
+            lightingCameraBuffers[i].size();
+
+        std::array<VkWriteDescriptorSet, 6> writes{};
 
         writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[0].dstSet = m_DescriptorSets[i];
@@ -261,6 +281,13 @@ void LightingDescriptorManager::createDescriptorSets(
         writes[4].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[4].descriptorCount = 1;
         writes[4].pBufferInfo = &lightBufferInfo;
+
+        writes[5].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[5].dstSet = m_DescriptorSets[i];
+        writes[5].dstBinding = 5;
+        writes[5].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        writes[5].descriptorCount = 1;
+        writes[5].pBufferInfo = &lightingCameraBufferInfo;
 
         vkUpdateDescriptorSets(
             m_LogicalDevice->handle(),

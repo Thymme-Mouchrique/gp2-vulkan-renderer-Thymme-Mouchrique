@@ -5,6 +5,11 @@ layout(binding = 1) uniform sampler2D gNormal;
 layout(binding = 2) uniform sampler2D gMaterial;
 layout(binding = 3) uniform sampler2D gPosition;
 
+layout(binding = 5) uniform LightingCameraData
+{
+    vec4 cameraPosition;
+} cameraData;
+
 struct PointLight
 {
     vec4 position;
@@ -82,8 +87,7 @@ void main()
     float metallic = material.r;
     float roughness = material.g;
 
-    vec3 cameraPosition = vec3(10.0, 1.5, 0.0);
-    vec3 viewDirection = normalize(cameraPosition - worldPosition);
+    vec3 viewDirection = normalize(cameraData.cameraPosition.xyz - worldPosition);
 
     vec3 f0 = vec3(0.04);
     f0 = mix(f0, albedo, metallic);

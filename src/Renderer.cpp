@@ -37,6 +37,11 @@ struct LightBufferObject
     int lightCount = 0;
 };
 
+struct LightingCameraBufferObject
+{
+    glm::vec4 cameraPosition;
+};
+
 struct PushConstantData
 {
     float scale = 1.0f;
@@ -126,6 +131,7 @@ Renderer::Renderer(
 
     createUniformBuffers();
     createLightBuffers();
+    createLightingCameraBuffers();
 
     m_DescriptorManager = DescriptorManager(
         m_LogicalDevice,
@@ -142,6 +148,7 @@ Renderer::Renderer(
         *m_GBufferMaterial,
         *m_GBufferPosition,
         m_LightBuffers,
+        m_LightingCameraBuffers,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -238,6 +245,7 @@ void Renderer::drawFrame()
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
     updateLightBuffer(static_cast<uint32_t>(m_CurrentFrame));
+    updateLightingCameraBuffer(static_cast<uint32_t>(m_CurrentFrame));
     recordCommandBuffer(commandBuffer, imageIndex);
 
     VkSemaphoreSubmitInfo waitSemaphoreInfo{};
@@ -371,6 +379,7 @@ void Renderer::recreateSwapChain()
         *m_GBufferMaterial,
         *m_GBufferPosition,
         m_LightBuffers,
+        m_LightingCameraBuffers,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -533,8 +542,11 @@ void Renderer::cleanup()
 
     m_Models.clear();
 
+    m_LightingCameraBuffers.clear();
+    m_LightBuffers.clear();
     m_UniformBuffers.clear();
     m_LightBuffers.clear();
+
     m_ToneMappingPipeline = ToneMappingPipeline{};
     m_LightingPipeline = LightingPipeline{};
     m_Pipeline = Pipeline{};
@@ -820,26 +832,61 @@ void Renderer::createLightBuffers()
         m_LightBuffers.push_back(std::move(buffer));
     }
 }
+void Renderer::createLightingCameraBuffers()
+{
+    VkDeviceSize bufferSize = sizeof(LightingCameraBufferObject);
 
+    m_LightingCameraBuffers.clear();
+    m_LightingCameraBuffers.reserve(MAX_FRAMES_IN_FLIGHT);
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
+    {
+        Buffer buffer(
+            m_Allocator,
+            bufferSize,
+            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+            VMA_MEMORY_USAGE_AUTO,
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+            VMA_ALLOCATION_CREATE_MAPPED_BIT);
+
+        buffer.map();
+
+        m_LightingCameraBuffers.push_back(std::move(buffer));
+    }
+}
 void Renderer::updateLightBuffer(uint32_t currentImage)
 {
     LightBufferObject lightBuffer{};
 
     lightBuffer.lightCount = 4;
 
+    lightBuffer.lights[0].position = glm::vec4(0.0f, 4.0f, 0.0f, 1.0f);
     lightBuffer.lights[0].color = glm::vec4(20.0f, 12.0f, 8.0f, 1.0f);
 
+    lightBuffer.lights[1].position = glm::vec4(4.0f, 2.0f, 0.0f, 1.0f);
     lightBuffer.lights[1].color = glm::vec4(8.0f, 12.0f, 20.0f, 1.0f);
 
+    lightBuffer.lights[2].position = glm::vec4(-4.0f, 2.0f, 0.0f, 1.0f);
     lightBuffer.lights[2].color = glm::vec4(20.0f, 8.0f, 8.0f, 1.0f);
 
+    lightBuffer.lights[3].position = glm::vec4(0.0f, 2.0f, 4.0f, 1.0f);
     lightBuffer.lights[3].color = glm::vec4(8.0f, 20.0f, 8.0f, 1.0f);
 
     m_LightBuffers[currentImage].write(
         &lightBuffer,
         sizeof(lightBuffer));
 }
+void Renderer::updateLightingCameraBuffer(uint32_t currentImage)
+{
+    LightingCameraBufferObject cameraBuffer{};
 
+    cameraBuffer.cameraPosition =
+        glm::vec4(m_Camera.position(), 1.0f);
+
+    m_LightingCameraBuffers[currentImage].write(
+        &cameraBuffer,
+        sizeof(cameraBuffer));
+}
 VkFormat Renderer::findSupportedFormat(
     const std::vector<VkFormat>& candidates,
     VkImageTiling tiling,
