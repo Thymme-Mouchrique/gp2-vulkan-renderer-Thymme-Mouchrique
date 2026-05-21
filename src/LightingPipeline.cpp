@@ -94,7 +94,7 @@ void LightingPipeline::recreate(
 
 void LightingPipeline::createDescriptorSetLayout()
 {
-    std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
+    std::array<VkDescriptorSetLayoutBinding, 4> bindings{};
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(bindings.size()); i++)
     {

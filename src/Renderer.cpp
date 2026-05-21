@@ -42,7 +42,7 @@ Renderer::Renderer(
     m_PhysicalDevice(physicalDevice),
     m_LogicalDevice(logicalDevice),
     m_Surface(surface),
-    m_SwapChain(physicalDevice,logicalDevice,surface,window.width(),window.height())
+    m_SwapChain(physicalDevice, logicalDevice, surface, window.width(), window.height())
 {
     m_CommandSystem = CommandSystem(
         m_LogicalDevice,
@@ -79,7 +79,7 @@ Renderer::Renderer(
         m_PhysicalDevice,
         m_LogicalDevice,
         m_CommandSystem,
-		m_Allocator,
+        m_Allocator,
         std::string(TEXTURE_DIR) + "/texture.jpg");
 
     m_Models.emplace_back(
@@ -120,6 +120,7 @@ Renderer::Renderer(
         *m_GBufferAlbedo,
         *m_GBufferNormal,
         *m_GBufferMaterial,
+        *m_GBufferPosition,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -346,6 +347,7 @@ void Renderer::recreateSwapChain()
         *m_GBufferAlbedo,
         *m_GBufferNormal,
         *m_GBufferMaterial,
+        *m_GBufferPosition,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -928,6 +930,13 @@ void Renderer::recordCommandBuffer(
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
+    transitionImage(
+        commandBuffer,
+        m_GBufferPosition->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
     VkRenderingAttachmentInfo hdrAttachment{};
     hdrAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     hdrAttachment.imageView = m_HDRColor->view();
@@ -968,13 +977,6 @@ void Renderer::recordCommandBuffer(
     vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
     vkCmdEndRendering(commandBuffer);
-
-    transitionImage(
-        commandBuffer,
-        m_GBufferPosition->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
     transitionImage(
         commandBuffer,
@@ -1070,6 +1072,7 @@ void Renderer::recordCommandBuffer(
         VK_IMAGE_ASPECT_COLOR_BIT,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to record command buffer");
@@ -1151,6 +1154,7 @@ void Renderer::transitionSwapChainImage(
     VkDependencyInfo dependencyInfo{};
     dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
     dependencyInfo.imageMemoryBarrierCount = 1;
+
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);

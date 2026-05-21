@@ -18,6 +18,7 @@ public:
         Image& albedoImage,
         Image& normalImage,
         Image& materialImage,
+        Image& positionImage,
         uint32_t maxFramesInFlight);
 
     ~LightingDescriptorManager();
@@ -35,6 +36,7 @@ public:
         Image& albedoImage,
         Image& normalImage,
         Image& materialImage,
+        Image& positionImage,
         uint32_t maxFramesInFlight);
 
 private:
@@ -47,6 +49,7 @@ private:
         Image& albedoImage,
         Image& normalImage,
         Image& materialImage,
+        Image& positionImage,
         uint32_t maxFramesInFlight);
 
 private:

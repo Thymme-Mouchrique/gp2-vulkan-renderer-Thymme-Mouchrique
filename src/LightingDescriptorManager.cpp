@@ -10,16 +10,19 @@ LightingDescriptorManager::LightingDescriptorManager(
     Image& albedoImage,
     Image& normalImage,
     Image& materialImage,
+    Image& positionImage,
     uint32_t maxFramesInFlight)
     : m_LogicalDevice(&logicalDevice)
 {
     createSampler();
     createDescriptorPool(maxFramesInFlight);
+
     createDescriptorSets(
         descriptorSetLayout,
         albedoImage,
         normalImage,
         materialImage,
+        positionImage,
         maxFramesInFlight);
 }
 
@@ -89,17 +92,20 @@ void LightingDescriptorManager::recreate(
     Image& albedoImage,
     Image& normalImage,
     Image& materialImage,
+    Image& positionImage,
     uint32_t maxFramesInFlight)
 {
     cleanup();
 
     createSampler();
     createDescriptorPool(maxFramesInFlight);
+
     createDescriptorSets(
         descriptorSetLayout,
         albedoImage,
         normalImage,
         materialImage,
+        positionImage,
         maxFramesInFlight);
 }
 
@@ -137,7 +143,7 @@ void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
 {
     VkDescriptorPoolSize poolSize{};
     poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    poolSize.descriptorCount = maxFramesInFlight * 3;
+    poolSize.descriptorCount = maxFramesInFlight * 4;
 
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -160,6 +166,7 @@ void LightingDescriptorManager::createDescriptorSets(
     Image& albedoImage,
     Image& normalImage,
     Image& materialImage,
+    Image& positionImage,
     uint32_t maxFramesInFlight)
 {
     std::vector<VkDescriptorSetLayout> layouts(
@@ -199,12 +206,16 @@ void LightingDescriptorManager::createDescriptorSets(
         materialInfo.imageView = materialImage.view();
         materialInfo.sampler = m_Sampler;
 
-        std::array<VkWriteDescriptorSet, 3> writes{};
+        VkDescriptorImageInfo positionInfo{};
+        positionInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        positionInfo.imageView = positionImage.view();
+        positionInfo.sampler = m_Sampler;
+
+        std::array<VkWriteDescriptorSet, 4> writes{};
 
         writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[0].dstSet = m_DescriptorSets[i];
         writes[0].dstBinding = 0;
-        writes[0].dstArrayElement = 0;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[0].descriptorCount = 1;
         writes[0].pImageInfo = &albedoInfo;
@@ -212,7 +223,6 @@ void LightingDescriptorManager::createDescriptorSets(
         writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[1].dstSet = m_DescriptorSets[i];
         writes[1].dstBinding = 1;
-        writes[1].dstArrayElement = 0;
         writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[1].descriptorCount = 1;
         writes[1].pImageInfo = &normalInfo;
@@ -220,10 +230,16 @@ void LightingDescriptorManager::createDescriptorSets(
         writes[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[2].dstSet = m_DescriptorSets[i];
         writes[2].dstBinding = 2;
-        writes[2].dstArrayElement = 0;
         writes[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[2].descriptorCount = 1;
         writes[2].pImageInfo = &materialInfo;
+
+        writes[3].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[3].dstSet = m_DescriptorSets[i];
+        writes[3].dstBinding = 3;
+        writes[3].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[3].descriptorCount = 1;
+        writes[3].pImageInfo = &positionInfo;
 
         vkUpdateDescriptorSets(
             m_LogicalDevice->handle(),
