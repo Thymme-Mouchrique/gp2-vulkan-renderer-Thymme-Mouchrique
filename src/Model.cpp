@@ -154,7 +154,7 @@ void Model::loadFromGltf(
                 physicalDevice,
                 logicalDevice,
                 commandSystem,
-				allocator,
+                allocator,
                 texturePath));
         }
 
@@ -194,6 +194,16 @@ void Model::loadFromGltf(
                 uvs = getAccessorData<float>(gltfModel, uvAccessor);
             }
 
+            const float* normals = nullptr;
+
+            if (primitive.attributes.contains("NORMAL"))
+            {
+                const tinygltf::Accessor& normalAccessor =
+                    gltfModel.accessors[primitive.attributes.at("NORMAL")];
+
+                normals = getAccessorData<float>(gltfModel, normalAccessor);
+            }
+
             std::vector<Vertex> vertices;
             vertices.reserve(posAccessor.count);
 
@@ -213,6 +223,24 @@ void Model::loadFromGltf(
                 {
                     v.uv[0] = uvs[i * 2 + 0];
                     v.uv[1] = uvs[i * 2 + 1];
+                }
+                else
+                {
+                    v.uv[0] = 0.0f;
+                    v.uv[1] = 0.0f;
+                }
+
+                if (normals)
+                {
+                    v.normal[0] = normals[i * 3 + 0];
+                    v.normal[1] = normals[i * 3 + 1];
+                    v.normal[2] = normals[i * 3 + 2];
+                }
+                else
+                {
+                    v.normal[0] = 0.0f;
+                    v.normal[1] = 0.0f;
+                    v.normal[2] = 1.0f;
                 }
 
                 vertices.push_back(v);
@@ -282,6 +310,7 @@ void Model::loadFromGltf(
         }
     }
 }
+
 
 int Model::getBaseColorTextureIndex(
     const tinygltf::Model& gltfModel,

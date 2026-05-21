@@ -10,6 +10,7 @@ struct Vertex
     float pos[3];
     float color[3];
     float uv[2];
+    float normal[3];
 
     static VkVertexInputBindingDescription getBindingDescription()
     {
@@ -17,12 +18,14 @@ struct Vertex
         bindingDescription.binding = 0;
         bindingDescription.stride = sizeof(Vertex);
         bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+
         return bindingDescription;
     }
 
-    static std::array<VkVertexInputAttributeDescription, 3> getAttributeDescriptions()
+    static std::array<VkVertexInputAttributeDescription, 4>
+        getAttributeDescriptions()
     {
-        std::array<VkVertexInputAttributeDescription, 3> attributes{};
+        std::array<VkVertexInputAttributeDescription, 4> attributes{};
 
         attributes[0].binding = 0;
         attributes[0].location = 0;
@@ -38,6 +41,11 @@ struct Vertex
         attributes[2].location = 2;
         attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
         attributes[2].offset = offsetof(Vertex, uv);
+
+        attributes[3].binding = 0;
+        attributes[3].location = 3;
+        attributes[3].format = VK_FORMAT_R32G32B32_SFLOAT;
+        attributes[3].offset = offsetof(Vertex, normal);
 
         return attributes;
     }

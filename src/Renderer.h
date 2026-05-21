@@ -37,6 +37,7 @@ public:
     void updateMouseLook();
 private:
     void createDepthResources();
+    void createGBufferResources();
     void createUniformBuffers();
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
@@ -53,7 +54,7 @@ private:
     void cleanupSwapChain();
 
     void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout);
-
+    void transitionImage(VkCommandBuffer commandBuffer,VkImage image,VkImageAspectFlags aspectMask,VkImageLayout oldLayout,VkImageLayout newLayout);
 private:
     // References to external objects
     Window& m_Window;
@@ -91,8 +92,15 @@ private:
     // Texture
 	std::vector<Texture*> m_TextureRefs;
     std::unique_ptr<Texture> m_Texture;
+
     // Depth
     std::unique_ptr<Image> m_DepthImage;
+
+    // materials
+    std::unique_ptr<Image> m_GBufferAlbedo;
+    std::unique_ptr<Image> m_GBufferNormal;
+    std::unique_ptr<Image> m_GBufferMaterial;
+    std::unique_ptr<Image> m_HDRColor;
 
     // cam
     Camera m_Camera;

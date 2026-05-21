@@ -60,6 +60,7 @@ Renderer::Renderer(
         m_LogicalDevice);
 
     createDepthResources();
+    createGBufferResources();
 
     m_Pipeline = Pipeline(
         m_LogicalDevice,
@@ -268,6 +269,7 @@ void Renderer::recreateSwapChain()
     updateProjection();
 
     createDepthResources();
+    createGBufferResources();
 
     m_Pipeline.recreate(
         m_SwapChain,
@@ -415,17 +417,21 @@ void Renderer::updateProjection()
 
 void Renderer::cleanup()
 {
-    m_DescriptorManager = DescriptorManager{};
-
     vkDeviceWaitIdle(m_LogicalDevice.handle());
+
+    m_DescriptorManager = DescriptorManager{};
 
     cleanupSwapChain();
 
     m_Texture.reset();
 
-    m_UniformBuffers.clear();
+    m_TextureRefs.clear();
 
     m_Models.clear();
+
+    m_UniformBuffers.clear();
+
+    m_Pipeline = Pipeline{};
 
     m_SyncObjects = SyncObjects{};
 
@@ -436,6 +442,12 @@ void Renderer::cleanup()
 
 void Renderer::cleanupSwapChain()
 {
+    m_HDRColor.reset();
+
+    m_GBufferMaterial.reset();
+    m_GBufferNormal.reset();
+    m_GBufferAlbedo.reset();
+
     m_DepthImage.reset();
 }
 
@@ -467,7 +479,146 @@ void Renderer::createDepthResources()
 
     m_CommandSystem.endSingleTime(commandBuffer);
 }
+void Renderer::createGBufferResources()
+{
+    const uint32_t width = m_SwapChain.extent().width;
+    const uint32_t height = m_SwapChain.extent().height;
 
+    m_GBufferAlbedo = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        width,
+        height,
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT |
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1);
+
+    m_GBufferNormal = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        width,
+        height,
+        VK_FORMAT_R16G16B16A16_SFLOAT,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1);
+
+    m_GBufferMaterial = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        width,
+        height,
+        VK_FORMAT_R8G8B8A8_UNORM,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1);
+
+    m_HDRColor = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        width,
+        height,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1);
+
+    VkCommandBuffer commandBuffer = m_CommandSystem.beginSingleTime();
+
+    transitionImage(commandBuffer, m_GBufferAlbedo->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionImage(commandBuffer, m_GBufferNormal->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionImage(commandBuffer, m_GBufferMaterial->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionImage(commandBuffer, m_HDRColor->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    m_CommandSystem.endSingleTime(commandBuffer);
+}
+void Renderer::transitionImage(
+    VkCommandBuffer commandBuffer,
+    VkImage image,
+    VkImageAspectFlags aspectMask,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout)
+{
+    VkImageMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+
+    barrier.subresourceRange.aspectMask = aspectMask;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.srcAccessMask = VK_ACCESS_2_NONE;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    else
+    {
+        throw std::runtime_error("unsupported image transition");
+    }
+
+    VkDependencyInfo dependencyInfo{};
+    dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependencyInfo.imageMemoryBarrierCount = 1;
+    dependencyInfo.pImageMemoryBarriers = &barrier;
+
+    vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+}
 void Renderer::createUniformBuffers()
 {
     VkDeviceSize bufferSize = sizeof(UniformBufferObject);
@@ -544,45 +695,53 @@ void Renderer::recordCommandBuffer(
         throw std::runtime_error("failed to begin recording command buffer");
     }
 
-    VkRenderingAttachmentInfo colorAttachment{};
-    colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    colorAttachment.imageView = m_SwapChain.imageViews()[imageIndex];
-    colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-
     VkClearValue clearColor{};
     clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-    colorAttachment.clearValue = clearColor;
+
+    VkRenderingAttachmentInfo gbufferAttachments[3]{};
+
+    gbufferAttachments[0].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    gbufferAttachments[0].imageView = m_GBufferAlbedo->view();
+    gbufferAttachments[0].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    gbufferAttachments[0].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    gbufferAttachments[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    gbufferAttachments[0].clearValue = clearColor;
+
+    gbufferAttachments[1].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    gbufferAttachments[1].imageView = m_GBufferNormal->view();
+    gbufferAttachments[1].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    gbufferAttachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    gbufferAttachments[1].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    gbufferAttachments[1].clearValue = clearColor;
+
+    gbufferAttachments[2].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    gbufferAttachments[2].imageView = m_GBufferMaterial->view();
+    gbufferAttachments[2].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    gbufferAttachments[2].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    gbufferAttachments[2].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    gbufferAttachments[2].clearValue = clearColor;
+
+    VkClearValue clearDepth{};
+    clearDepth.depthStencil = { 1.0f, 0 };
 
     VkRenderingAttachmentInfo depthAttachment{};
     depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     depthAttachment.imageView = m_DepthImage->view();
-    depthAttachment.imageLayout =
-        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-
-    VkClearValue clearDepth{};
-    clearDepth.depthStencil = { 1.0f, 0 };
+    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     depthAttachment.clearValue = clearDepth;
 
-    VkRenderingInfo renderingInfo{};
-    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    renderingInfo.renderArea.offset = { 0, 0 };
-    renderingInfo.renderArea.extent = m_SwapChain.extent();
-    renderingInfo.layerCount = 1;
-    renderingInfo.colorAttachmentCount = 1;
-    renderingInfo.pColorAttachments = &colorAttachment;
-    renderingInfo.pDepthAttachment = &depthAttachment;
+    VkRenderingInfo gbufferRenderingInfo{};
+    gbufferRenderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    gbufferRenderingInfo.renderArea.offset = { 0, 0 };
+    gbufferRenderingInfo.renderArea.extent = m_SwapChain.extent();
+    gbufferRenderingInfo.layerCount = 1;
+    gbufferRenderingInfo.colorAttachmentCount = 3;
+    gbufferRenderingInfo.pColorAttachments = gbufferAttachments;
+    gbufferRenderingInfo.pDepthAttachment = &depthAttachment;
 
-    transitionSwapChainImage(
-        commandBuffer,
-        imageIndex,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    vkCmdBeginRendering(commandBuffer, &renderingInfo);
+    vkCmdBeginRendering(commandBuffer, &gbufferRenderingInfo);
 
     vkCmdBindPipeline(
         commandBuffer,
@@ -609,10 +768,65 @@ void Renderer::recordCommandBuffer(
 
     vkCmdEndRendering(commandBuffer);
 
+    transitionImage(
+        commandBuffer,
+        m_GBufferAlbedo->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+
     transitionSwapChainImage(
         commandBuffer,
         imageIndex,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkImageBlit blit{};
+    blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    blit.srcSubresource.mipLevel = 0;
+    blit.srcSubresource.baseArrayLayer = 0;
+    blit.srcSubresource.layerCount = 1;
+    blit.srcOffsets[0] = { 0, 0, 0 };
+    blit.srcOffsets[1] =
+    {
+        static_cast<int32_t>(m_SwapChain.extent().width),
+        static_cast<int32_t>(m_SwapChain.extent().height),
+        1
+    };
+
+    blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    blit.dstSubresource.mipLevel = 0;
+    blit.dstSubresource.baseArrayLayer = 0;
+    blit.dstSubresource.layerCount = 1;
+    blit.dstOffsets[0] = { 0, 0, 0 };
+    blit.dstOffsets[1] =
+    {
+        static_cast<int32_t>(m_SwapChain.extent().width),
+        static_cast<int32_t>(m_SwapChain.extent().height),
+        1
+    };
+
+    vkCmdBlitImage(
+        commandBuffer,
+        m_GBufferAlbedo->handle(),
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        m_SwapChain.images()[imageIndex],
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        1,
+        &blit,
+        VK_FILTER_NEAREST);
+
+    transitionImage(
+        commandBuffer,
+        m_GBufferAlbedo->handle(),
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionSwapChainImage(
+        commandBuffer,
+        imageIndex,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
@@ -669,6 +883,22 @@ void Renderer::transitionSwapChainImage(
             VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         barrier.srcAccessMask =
             VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.dstAccessMask = VK_ACCESS_2_NONE;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
+        newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.srcAccessMask = VK_ACCESS_2_NONE;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
         barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
         barrier.dstAccessMask = VK_ACCESS_2_NONE;
     }

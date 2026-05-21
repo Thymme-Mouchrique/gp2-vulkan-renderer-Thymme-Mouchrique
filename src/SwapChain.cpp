@@ -110,7 +110,7 @@ void SwapChain::create(uint32_t width, uint32_t height)
     info.imageColorSpace = surfaceFormat.colorSpace;
     info.imageExtent = extent;
     info.imageArrayLayers = 1;
-    info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;;
 
     QueueFamilyIndices indices = m_PhysicalDevice->queueFamilies();
     uint32_t queueIndices[] = {
