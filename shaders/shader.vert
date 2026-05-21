@@ -10,7 +10,8 @@ layout(binding = 0) uniform UniformBufferObject
 layout(push_constant) uniform PushConstantData
 {
     float scale;
-    int textureIndex;
+    int albedoTextureIndex;
+    int metallicRoughnessTextureIndex;
 } pushData;
 
 layout(location = 0) in vec3 inPosition;
@@ -21,7 +22,9 @@ layout(location = 3) in vec3 inNormal;
 layout(location = 0) out vec3 fragColor;
 layout(location = 1) out vec2 fragTexCoord;
 layout(location = 2) out vec3 fragWorldNormal;
-layout(location = 3) flat out int fragTextureIndex;
+layout(location = 3) flat out int fragAlbedoTextureIndex;
+layout(location = 4) flat out int fragMetallicRoughnessTextureIndex;
+layout(location = 5) out vec3 fragWorldPosition;
 
 void main()
 {
@@ -32,7 +35,6 @@ void main()
         ubo.proj * ubo.view * worldPosition;
 
     fragColor = inColor;
-
     fragTexCoord = inTexCoord;
 
     mat3 normalMatrix =
@@ -41,5 +43,12 @@ void main()
     fragWorldNormal =
         normalize(normalMatrix * inNormal);
 
-    fragTextureIndex = pushData.textureIndex;
+    fragAlbedoTextureIndex =
+        pushData.albedoTextureIndex;
+
+    fragMetallicRoughnessTextureIndex =
+        pushData.metallicRoughnessTextureIndex;
+
+    fragWorldPosition =
+        worldPosition.xyz;
 }

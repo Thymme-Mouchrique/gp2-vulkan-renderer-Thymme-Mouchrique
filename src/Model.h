@@ -47,7 +47,14 @@ private:
     struct Primitive
     {
         Mesh mesh;
-        int textureIndex = 0;
+
+        int albedoTextureIndex = 0;
+        int metallicRoughnessTextureIndex = 0;
+
+        float metallicFactor = 1.0f;
+        float roughnessFactor = 1.0f;
+
+        bool hasMetallicRoughnessTexture = false;
     };
 
 private:
@@ -62,6 +69,9 @@ private:
         const tinygltf::Model& gltfModel,
         int materialIndex) const;
 
+    int getMetallicRoughnessTextureIndex(
+        const tinygltf::Model& gltfModel,
+        int materialIndex) const;
 private:
     std::vector<Primitive> m_Primitives;
 

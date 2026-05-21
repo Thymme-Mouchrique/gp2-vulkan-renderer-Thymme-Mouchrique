@@ -14,7 +14,14 @@ namespace
     struct PushConstantData
     {
         float scale = 1.0f;
-        int textureIndex = 0;
+
+        int albedoTextureIndex = 0;
+        int metallicRoughnessTextureIndex = 0;
+
+        float metallicFactor = 1.0f;
+        float roughnessFactor = 1.0f;
+
+        int hasMetallicRoughnessTexture = 0;
     };
 
     template<typename T>
@@ -303,8 +310,31 @@ void Model::loadFromGltf(
                 vertices,
                 indices);
 
-            out.textureIndex =
+            out.albedoTextureIndex =
                 getBaseColorTextureIndex(gltfModel, primitive.material);
+
+            out.metallicRoughnessTextureIndex =
+                getMetallicRoughnessTextureIndex(
+                    gltfModel,
+                    primitive.material);
+
+            if (primitive.material >= 0)
+            {
+                const tinygltf::Material& material =
+                    gltfModel.materials[primitive.material];
+
+                out.metallicFactor =
+                    static_cast<float>(
+                        material.pbrMetallicRoughness.metallicFactor);
+
+                out.roughnessFactor =
+                    static_cast<float>(
+                        material.pbrMetallicRoughness.roughnessFactor);
+            }
+
+            out.hasMetallicRoughnessTexture =
+                out.metallicRoughnessTextureIndex >= 0;
+
 
             m_Primitives.push_back(std::move(out));
         }
@@ -339,8 +369,23 @@ void Model::draw(
     for (const Primitive& primitive : m_Primitives)
     {
         PushConstantData push{};
+
         push.scale = 0.01f;
-        push.textureIndex = primitive.textureIndex;
+
+        push.albedoTextureIndex =
+            primitive.albedoTextureIndex;
+
+        push.metallicRoughnessTextureIndex =
+            primitive.metallicRoughnessTextureIndex;
+
+        push.metallicFactor =
+            primitive.metallicFactor;
+
+        push.roughnessFactor =
+            primitive.roughnessFactor;
+
+        push.hasMetallicRoughnessTexture =
+            primitive.hasMetallicRoughnessTexture ? 1 : 0;
 
         vkCmdPushConstants(
             commandBuffer,
@@ -353,4 +398,26 @@ void Model::draw(
         primitive.mesh.bind(commandBuffer);
         primitive.mesh.draw(commandBuffer);
     }
+}
+
+int Model::getMetallicRoughnessTextureIndex(
+    const tinygltf::Model& gltfModel,
+    int materialIndex) const
+{
+    if (materialIndex < 0)
+    {
+        return -1;
+    }
+
+    const tinygltf::Material& material =
+        gltfModel.materials[materialIndex];
+
+    if (material.pbrMetallicRoughness
+        .metallicRoughnessTexture.index < 0)
+    {
+        return -1;
+    }
+
+    return material.pbrMetallicRoughness
+        .metallicRoughnessTexture.index + 1;
 }

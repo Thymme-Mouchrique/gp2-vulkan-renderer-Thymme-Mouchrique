@@ -12,7 +12,14 @@ namespace
     struct PushConstantData
     {
         float scale = 1.0f;
-        int textureIndex = 0;
+
+        int albedoTextureIndex = 0;
+        int metallicRoughnessTextureIndex = 0;
+
+        float metallicFactor = 1.0f;
+        float roughnessFactor = 1.0f;
+
+        int hasMetallicRoughnessTexture = 0;
     };
 }
 
