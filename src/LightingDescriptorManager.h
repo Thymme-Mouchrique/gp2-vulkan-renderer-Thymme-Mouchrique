@@ -6,6 +6,7 @@
 
 #include "LogicalDevice.h"
 #include "Image.h"
+#include "Buffer.h"
 
 class LightingDescriptorManager
 {
@@ -19,6 +20,7 @@ public:
         Image& normalImage,
         Image& materialImage,
         Image& positionImage,
+        const std::vector<Buffer>& lightBuffers,
         uint32_t maxFramesInFlight);
 
     ~LightingDescriptorManager();
@@ -37,6 +39,7 @@ public:
         Image& normalImage,
         Image& materialImage,
         Image& positionImage,
+        const std::vector<Buffer>& lightBuffers,
         uint32_t maxFramesInFlight);
 
 private:
@@ -44,12 +47,14 @@ private:
 
     void createSampler();
     void createDescriptorPool(uint32_t maxFramesInFlight);
+
     void createDescriptorSets(
         VkDescriptorSetLayout descriptorSetLayout,
         Image& albedoImage,
         Image& normalImage,
         Image& materialImage,
         Image& positionImage,
+        const std::vector<Buffer>& lightBuffers,
         uint32_t maxFramesInFlight);
 
 private:

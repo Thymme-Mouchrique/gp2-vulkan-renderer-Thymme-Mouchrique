@@ -25,6 +25,18 @@ struct UniformBufferObject
     glm::mat4 proj;
 };
 
+struct PointLight
+{
+    glm::vec4 position;
+    glm::vec4 color;
+};
+
+struct LightBufferObject
+{
+    PointLight lights[4];
+    int lightCount = 0;
+};
+
 struct PushConstantData
 {
     float scale = 1.0f;
@@ -113,6 +125,7 @@ Renderer::Renderer(
     updateProjection();
 
     createUniformBuffers();
+    createLightBuffers();
 
     m_DescriptorManager = DescriptorManager(
         m_LogicalDevice,
@@ -128,6 +141,7 @@ Renderer::Renderer(
         *m_GBufferNormal,
         *m_GBufferMaterial,
         *m_GBufferPosition,
+        m_LightBuffers,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -223,6 +237,7 @@ void Renderer::drawFrame()
     updateCamera(deltaTime);
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
+    updateLightBuffer(static_cast<uint32_t>(m_CurrentFrame));
     recordCommandBuffer(commandBuffer, imageIndex);
 
     VkSemaphoreSubmitInfo waitSemaphoreInfo{};
@@ -355,6 +370,7 @@ void Renderer::recreateSwapChain()
         *m_GBufferNormal,
         *m_GBufferMaterial,
         *m_GBufferPosition,
+        m_LightBuffers,
         MAX_FRAMES_IN_FLIGHT);
 
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
@@ -518,7 +534,7 @@ void Renderer::cleanup()
     m_Models.clear();
 
     m_UniformBuffers.clear();
-
+    m_LightBuffers.clear();
     m_ToneMappingPipeline = ToneMappingPipeline{};
     m_LightingPipeline = LightingPipeline{};
     m_Pipeline = Pipeline{};
@@ -781,6 +797,47 @@ void Renderer::createUniformBuffers()
 
         m_UniformBuffers.push_back(std::move(buffer));
     }
+}
+void Renderer::createLightBuffers()
+{
+    VkDeviceSize bufferSize = sizeof(LightBufferObject);
+
+    m_LightBuffers.clear();
+    m_LightBuffers.reserve(MAX_FRAMES_IN_FLIGHT);
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
+    {
+        Buffer buffer(
+            m_Allocator,
+            bufferSize,
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+            VMA_MEMORY_USAGE_AUTO,
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+            VMA_ALLOCATION_CREATE_MAPPED_BIT);
+
+        buffer.map();
+
+        m_LightBuffers.push_back(std::move(buffer));
+    }
+}
+
+void Renderer::updateLightBuffer(uint32_t currentImage)
+{
+    LightBufferObject lightBuffer{};
+
+    lightBuffer.lightCount = 4;
+
+    lightBuffer.lights[0].color = glm::vec4(20.0f, 12.0f, 8.0f, 1.0f);
+
+    lightBuffer.lights[1].color = glm::vec4(8.0f, 12.0f, 20.0f, 1.0f);
+
+    lightBuffer.lights[2].color = glm::vec4(20.0f, 8.0f, 8.0f, 1.0f);
+
+    lightBuffer.lights[3].color = glm::vec4(8.0f, 20.0f, 8.0f, 1.0f);
+
+    m_LightBuffers[currentImage].write(
+        &lightBuffer,
+        sizeof(lightBuffer));
 }
 
 VkFormat Renderer::findSupportedFormat(

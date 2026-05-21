@@ -44,6 +44,8 @@ private:
     void createDepthResources();
     void createGBufferResources();
     void createUniformBuffers();
+    void createLightBuffers();
+    void updateLightBuffer(uint32_t currentImage);
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -93,6 +95,7 @@ private:
     // Buffers
     std::vector<Model> m_Models;
     std::vector<Buffer> m_UniformBuffers;
+    std::vector<Buffer> m_LightBuffers;
 
     // Descriptors
     DescriptorManager m_DescriptorManager;

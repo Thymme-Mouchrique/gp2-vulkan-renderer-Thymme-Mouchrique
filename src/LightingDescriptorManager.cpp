@@ -11,6 +11,7 @@ LightingDescriptorManager::LightingDescriptorManager(
     Image& normalImage,
     Image& materialImage,
     Image& positionImage,
+    const std::vector<Buffer>& lightBuffers,
     uint32_t maxFramesInFlight)
     : m_LogicalDevice(&logicalDevice)
 {
@@ -23,6 +24,7 @@ LightingDescriptorManager::LightingDescriptorManager(
         normalImage,
         materialImage,
         positionImage,
+        lightBuffers,
         maxFramesInFlight);
 }
 
@@ -93,6 +95,7 @@ void LightingDescriptorManager::recreate(
     Image& normalImage,
     Image& materialImage,
     Image& positionImage,
+    const std::vector<Buffer>& lightBuffers,
     uint32_t maxFramesInFlight)
 {
     cleanup();
@@ -106,6 +109,7 @@ void LightingDescriptorManager::recreate(
         normalImage,
         materialImage,
         positionImage,
+        lightBuffers,
         maxFramesInFlight);
 }
 
@@ -141,14 +145,18 @@ void LightingDescriptorManager::createSampler()
 
 void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
 {
-    VkDescriptorPoolSize poolSize{};
-    poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    poolSize.descriptorCount = maxFramesInFlight * 4;
+    std::array<VkDescriptorPoolSize, 2> poolSizes{};
+
+    poolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    poolSizes[0].descriptorCount = maxFramesInFlight * 4;
+
+    poolSizes[1].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    poolSizes[1].descriptorCount = maxFramesInFlight;
 
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.poolSizeCount = 1;
-    poolInfo.pPoolSizes = &poolSize;
+    poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
+    poolInfo.pPoolSizes = poolSizes.data();
     poolInfo.maxSets = maxFramesInFlight;
 
     if (vkCreateDescriptorPool(
@@ -167,6 +175,7 @@ void LightingDescriptorManager::createDescriptorSets(
     Image& normalImage,
     Image& materialImage,
     Image& positionImage,
+    const std::vector<Buffer>& lightBuffers,
     uint32_t maxFramesInFlight)
 {
     std::vector<VkDescriptorSetLayout> layouts(
@@ -211,7 +220,12 @@ void LightingDescriptorManager::createDescriptorSets(
         positionInfo.imageView = positionImage.view();
         positionInfo.sampler = m_Sampler;
 
-        std::array<VkWriteDescriptorSet, 4> writes{};
+        VkDescriptorBufferInfo lightBufferInfo{};
+        lightBufferInfo.buffer = lightBuffers[i].handle();
+        lightBufferInfo.offset = 0;
+        lightBufferInfo.range = lightBuffers[i].size();
+
+        std::array<VkWriteDescriptorSet, 5> writes{};
 
         writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[0].dstSet = m_DescriptorSets[i];
@@ -240,6 +254,13 @@ void LightingDescriptorManager::createDescriptorSets(
         writes[3].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[3].descriptorCount = 1;
         writes[3].pImageInfo = &positionInfo;
+
+        writes[4].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[4].dstSet = m_DescriptorSets[i];
+        writes[4].dstBinding = 4;
+        writes[4].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[4].descriptorCount = 1;
+        writes[4].pBufferInfo = &lightBufferInfo;
 
         vkUpdateDescriptorSets(
             m_LogicalDevice->handle(),
