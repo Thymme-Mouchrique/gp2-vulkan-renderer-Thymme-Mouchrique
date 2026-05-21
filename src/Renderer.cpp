@@ -67,6 +67,9 @@ struct PushConstantData
 
     int hasMetallicRoughnessTexture = 0;
     int hasNormalTexture = 0;
+
+    int alphaMasked = 0;
+    float alphaCutoff = 0.5f;
 };
 
 Renderer::Renderer(

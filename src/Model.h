@@ -56,6 +56,9 @@ private:
         float roughnessFactor = 1.0f;
 
         bool hasMetallicRoughnessTexture = false;
+
+        bool alphaMasked = false;
+        float alphaCutoff = 0.5f;
     };
 
 private:

@@ -1,5 +1,8 @@
 #version 450
 
+layout(location = 1) in vec2 inUV;
+layout(location = 0) out vec2 fragUV;
+
 layout(binding = 0) uniform UniformBufferObject
 {
     mat4 model;
@@ -30,4 +33,6 @@ void main()
     vec4 worldPosition = ubo.model * vec4(scaledPosition, 1.0);
 
     gl_Position = ubo.proj * ubo.view * worldPosition;
+
+    fragUV = inUV;
 }

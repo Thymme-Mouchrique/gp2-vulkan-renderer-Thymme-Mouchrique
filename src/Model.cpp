@@ -31,6 +31,9 @@ namespace
 
         int hasMetallicRoughnessTexture = 0;
         int hasNormalTexture = 0;
+
+        int alphaMasked = 0;
+        float alphaCutoff = 0.5f;
     };
 
     VkFormat getTextureFormatForGltfTexture(
@@ -489,6 +492,18 @@ void Model::loadFromGltf(
             out.hasNormalTexture =
                 out.normalTextureIndex >= 0;
 
+            if (primitive.material >= 0)
+            {
+                const tinygltf::Material& material =
+                    gltfModel.materials[primitive.material];
+
+                out.alphaMasked =
+                    material.alphaMode == "MASK";
+
+                out.alphaCutoff =
+                    static_cast<float>(material.alphaCutoff);
+            }
+
             m_Primitives.push_back(std::move(out));
         };
 
@@ -626,7 +641,11 @@ void Model::draw(
 
         push.hasMetallicRoughnessTexture =
             primitive.hasMetallicRoughnessTexture ? 1 : 0;
+        push.alphaMasked =
+            primitive.alphaMasked ? 1 : 0;
 
+        push.alphaCutoff =
+            primitive.alphaCutoff;
         push.hasNormalTexture =
             primitive.hasNormalTexture ? 1 : 0;
 
