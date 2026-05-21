@@ -101,6 +101,13 @@ Renderer::Renderer(
         std::string(SHADER_DIR) + "/vert.spv",
         std::string(SHADER_DIR) + "/frag.spv");
 
+    m_DepthPrepassPipeline = DepthPrepassPipeline(
+        m_LogicalDevice,
+        m_SwapChain,
+        m_Pipeline.descriptorSetLayout(),
+        std::string(SHADER_DIR) + "/depth_prepass.vert.spv",
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
+
     m_LightingPipeline = LightingPipeline(
         m_LogicalDevice,
         m_SwapChain,
@@ -351,7 +358,9 @@ void Renderer::recreateSwapChain()
 
     cleanupSwapChain();
 
+
     m_SwapChain.recreate(width, height);
+    m_DepthPrepassPipeline.recreate(m_SwapChain, std::string(SHADER_DIR) + "/depth_prepass.vert.spv", std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
 
     m_CurrentFrame = 0;
 
@@ -442,6 +451,7 @@ void Renderer::cleanup()
 
     m_ToneMappingPipeline = ToneMappingPipeline{};
     m_LightingPipeline = LightingPipeline{};
+    m_DepthPrepassPipeline = DepthPrepassPipeline{};
     m_Pipeline = Pipeline{};
 
     m_SyncObjects = SyncObjects{};
@@ -842,6 +852,55 @@ void Renderer::recordCommandBuffer(
         throw std::runtime_error("failed to begin recording command buffer");
     }
 
+    VkClearValue clearDepth{};
+    clearDepth.depthStencil = { 1.0f, 0 };
+
+    VkRenderingAttachmentInfo depthPrepassAttachment{};
+    depthPrepassAttachment.sType =
+        VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depthPrepassAttachment.imageView = m_DepthImage->view();
+    depthPrepassAttachment.imageLayout =
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthPrepassAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthPrepassAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    depthPrepassAttachment.clearValue = clearDepth;
+
+    VkRenderingInfo depthPrepassRenderingInfo{};
+    depthPrepassRenderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    depthPrepassRenderingInfo.renderArea.offset = { 0, 0 };
+    depthPrepassRenderingInfo.renderArea.extent = m_SwapChain.extent();
+    depthPrepassRenderingInfo.layerCount = 1;
+    depthPrepassRenderingInfo.colorAttachmentCount = 0;
+    depthPrepassRenderingInfo.pColorAttachments = nullptr;
+    depthPrepassRenderingInfo.pDepthAttachment = &depthPrepassAttachment;
+
+    vkCmdBeginRendering(commandBuffer, &depthPrepassRenderingInfo);
+
+    vkCmdBindPipeline(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_DepthPrepassPipeline.handle());
+
+    VkDescriptorSet depthDescriptorSet =
+        m_DescriptorManager.set(m_CurrentFrame);
+
+    vkCmdBindDescriptorSets(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_DepthPrepassPipeline.layout(),
+        0,
+        1,
+        &depthDescriptorSet,
+        0,
+        nullptr);
+
+    for (const Model& model : m_Models)
+    {
+        model.draw(commandBuffer, m_DepthPrepassPipeline.layout());
+    }
+
+    vkCmdEndRendering(commandBuffer);
+
     VkClearValue clearColor{};
     clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
 
@@ -875,14 +934,11 @@ void Renderer::recordCommandBuffer(
     gbufferAttachments[3].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     gbufferAttachments[3].clearValue = clearColor;
 
-    VkClearValue clearDepth{};
-    clearDepth.depthStencil = { 1.0f, 0 };
-
     VkRenderingAttachmentInfo depthAttachment{};
     depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     depthAttachment.imageView = m_DepthImage->view();
     depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     depthAttachment.clearValue = clearDepth;
 

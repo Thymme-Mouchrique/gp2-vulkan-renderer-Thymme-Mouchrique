@@ -1,0 +1,33 @@
+#version 450
+
+layout(binding = 0) uniform UniformBufferObject
+{
+    mat4 model;
+    mat4 view;
+    mat4 proj;
+} ubo;
+
+layout(push_constant) uniform PushConstantData
+{
+    float scale;
+
+    int albedoTextureIndex;
+    int metallicRoughnessTextureIndex;
+    int normalTextureIndex;
+
+    float metallicFactor;
+    float roughnessFactor;
+
+    int hasMetallicRoughnessTexture;
+    int hasNormalTexture;
+} push;
+
+layout(location = 0) in vec3 inPosition;
+
+void main()
+{
+    vec3 scaledPosition = inPosition * push.scale;
+    vec4 worldPosition = ubo.model * vec4(scaledPosition, 1.0);
+
+    gl_Position = ubo.proj * ubo.view * worldPosition;
+}

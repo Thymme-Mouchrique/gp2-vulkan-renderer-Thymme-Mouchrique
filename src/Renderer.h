@@ -25,6 +25,8 @@
 #include "ToneMappingPipeline.h"
 #include "ToneMappingDescriptorManager.h"
 
+#include "DepthPrepassPipeline.h"
+
 class Renderer
 {
 public:
@@ -77,10 +79,8 @@ private:
     SwapChain m_SwapChain;
 
     // Render pipeline
+    DepthPrepassPipeline m_DepthPrepassPipeline;
     Pipeline m_Pipeline;
-
-    //lighting pipeline
-    //Pipeline m_LightingPipeline;
 
     // Command system
     CommandSystem m_CommandSystem;

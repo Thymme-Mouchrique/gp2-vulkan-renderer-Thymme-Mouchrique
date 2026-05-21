@@ -101,7 +101,7 @@ add_executable(${PROJECT_NAME}
 
     src/Model.h
     src/Model.cpp
- "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp" "src/ToneMappingPipeline.h" "src/ToneMappingPipeline.cpp" "src/ToneMappingDescriptorManager.h" "src/ToneMappingDescriptorManager.cpp")
+ "src/VulkanAllocator.h" "src/VulkanAllocator.cpp" "src/LightingPipeline.h" "src/LightingPipeline.cpp" "src/LightingDescriptorManager.h" "src/LightingDescriptorManager.cpp" "src/ToneMappingPipeline.h" "src/ToneMappingPipeline.cpp" "src/ToneMappingDescriptorManager.h" "src/ToneMappingDescriptorManager.cpp" "src/DepthPrepassPipeline.h" "src/DepthPrepassPipeline.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
@@ -120,66 +120,87 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     TEXTURE_DIR="${CMAKE_SOURCE_DIR}/textures"
     SHADER_DIR="$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 )
-
 set(SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(COMPILED_SHADER_DIR "${CMAKE_BINARY_DIR}/compiled_shaders")
 
 set(GEOMETRY_VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
 set(GEOMETRY_FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
+
+set(DEPTH_PREPASS_VERT_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.vert")
+set(DEPTH_PREPASS_FRAG_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.frag")
+
 set(FULLSCREEN_VERT_SHADER "${SHADER_SOURCE_DIR}/fullscreen.vert")
 set(LIGHTING_FRAG_SHADER "${SHADER_SOURCE_DIR}/lighting.frag")
 set(TONEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/tonemap.frag")
 
 set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
 set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
+
+set(DEPTH_PREPASS_VERT_SPV "${COMPILED_SHADER_DIR}/depth_prepass.vert.spv")
+set(DEPTH_PREPASS_FRAG_SPV "${COMPILED_SHADER_DIR}/depth_prepass.frag.spv")
+
 set(FULLSCREEN_VERT_SPV "${COMPILED_SHADER_DIR}/fullscreen.vert.spv")
 set(LIGHTING_FRAG_SPV "${COMPILED_SHADER_DIR}/lighting.frag.spv")
 set(TONEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/tonemap.frag.spv")
 
-add_custom_command(
-    OUTPUT "${GEOMETRY_VERT_SPV}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${GEOMETRY_VERT_SHADER}" -o "${GEOMETRY_VERT_SPV}"
-    DEPENDS "${GEOMETRY_VERT_SHADER}"
-    COMMENT "Compiling geometry vertex shader"
+function(compile_shader INPUT OUTPUT COMMENT_TEXT)
+    add_custom_command(
+        OUTPUT "${OUTPUT}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
+        COMMAND ${GLSLC} "${INPUT}" -o "${OUTPUT}"
+        DEPENDS "${INPUT}"
+        COMMENT "${COMMENT_TEXT}"
+    )
+endfunction()
+
+compile_shader(
+    "${GEOMETRY_VERT_SHADER}"
+    "${GEOMETRY_VERT_SPV}"
+    "Compiling geometry vertex shader"
 )
 
-add_custom_command(
-    OUTPUT "${GEOMETRY_FRAG_SPV}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${GEOMETRY_FRAG_SHADER}" -o "${GEOMETRY_FRAG_SPV}"
-    DEPENDS "${GEOMETRY_FRAG_SHADER}"
-    COMMENT "Compiling geometry fragment shader"
+compile_shader(
+    "${GEOMETRY_FRAG_SHADER}"
+    "${GEOMETRY_FRAG_SPV}"
+    "Compiling geometry fragment shader"
 )
 
-add_custom_command(
-    OUTPUT "${FULLSCREEN_VERT_SPV}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${FULLSCREEN_VERT_SHADER}" -o "${FULLSCREEN_VERT_SPV}"
-    DEPENDS "${FULLSCREEN_VERT_SHADER}"
-    COMMENT "Compiling fullscreen vertex shader"
+compile_shader(
+    "${DEPTH_PREPASS_VERT_SHADER}"
+    "${DEPTH_PREPASS_VERT_SPV}"
+    "Compiling depth prepass vertex shader"
 )
 
-add_custom_command(
-    OUTPUT "${LIGHTING_FRAG_SPV}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${LIGHTING_FRAG_SHADER}" -o "${LIGHTING_FRAG_SPV}"
-    DEPENDS "${LIGHTING_FRAG_SHADER}"
-    COMMENT "Compiling lighting fragment shader"
+compile_shader(
+    "${DEPTH_PREPASS_FRAG_SHADER}"
+    "${DEPTH_PREPASS_FRAG_SPV}"
+    "Compiling depth prepass fragment shader"
 )
 
-add_custom_command(
-    OUTPUT "${TONEMAP_FRAG_SPV}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-    COMMAND ${GLSLC} "${TONEMAP_FRAG_SHADER}" -o "${TONEMAP_FRAG_SPV}"
-    DEPENDS "${TONEMAP_FRAG_SHADER}"
-    COMMENT "Compiling tonemap fragment shader"
+compile_shader(
+    "${FULLSCREEN_VERT_SHADER}"
+    "${FULLSCREEN_VERT_SPV}"
+    "Compiling fullscreen vertex shader"
+)
+
+compile_shader(
+    "${LIGHTING_FRAG_SHADER}"
+    "${LIGHTING_FRAG_SPV}"
+    "Compiling lighting fragment shader"
+)
+
+compile_shader(
+    "${TONEMAP_FRAG_SHADER}"
+    "${TONEMAP_FRAG_SPV}"
+    "Compiling tonemap fragment shader"
 )
 
 add_custom_target(compile_shaders ALL
     DEPENDS
         "${GEOMETRY_VERT_SPV}"
         "${GEOMETRY_FRAG_SPV}"
+        "${DEPTH_PREPASS_VERT_SPV}"
+        "${DEPTH_PREPASS_FRAG_SPV}"
         "${FULLSCREEN_VERT_SPV}"
         "${LIGHTING_FRAG_SPV}"
         "${TONEMAP_FRAG_SPV}"
@@ -198,6 +219,14 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${GEOMETRY_FRAG_SPV}"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${DEPTH_PREPASS_VERT_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.vert.spv"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${DEPTH_PREPASS_FRAG_SPV}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.frag.spv"
 
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${FULLSCREEN_VERT_SPV}"
