@@ -14,17 +14,26 @@ Image::Image(
     VkImageUsageFlags usage,
     VmaMemoryUsage memoryUsage,
     VkImageAspectFlags aspectFlags,
-    uint32_t mipLevels)
+    uint32_t mipLevels,
+    uint32_t layerCount,
+    VkImageViewType viewType,
+    VkImageCreateFlags flags)
     : m_Allocator(&allocator),
     m_PhysicalDevice(&physicalDevice),
-    m_LogicalDevice(&logicalDevice)
+    m_LogicalDevice(&logicalDevice),
+    m_Format(format),
+    m_Width(width),
+    m_Height(height),
+    m_MipLevels(mipLevels),
+    m_LayerCount(layerCount)
 {
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageInfo.flags = flags;
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
     imageInfo.extent = { width, height, 1 };
     imageInfo.mipLevels = mipLevels;
-    imageInfo.arrayLayers = 1;
+    imageInfo.arrayLayers = layerCount;
     imageInfo.format = format;
     imageInfo.tiling = tiling;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -49,13 +58,13 @@ Image::Image(
     VkImageViewCreateInfo viewInfo{};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     viewInfo.image = m_Image;
-    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.viewType = viewType;
     viewInfo.format = format;
     viewInfo.subresourceRange.aspectMask = aspectFlags;
     viewInfo.subresourceRange.baseMipLevel = 0;
     viewInfo.subresourceRange.levelCount = mipLevels;
     viewInfo.subresourceRange.baseArrayLayer = 0;
-    viewInfo.subresourceRange.layerCount = 1;
+    viewInfo.subresourceRange.layerCount = layerCount;
 
     if (vkCreateImageView(
         m_LogicalDevice->handle(),
@@ -89,6 +98,11 @@ Image& Image::operator=(Image&& other) noexcept
         m_Image = other.m_Image;
         m_Allocation = other.m_Allocation;
         m_ImageView = other.m_ImageView;
+        m_Format = other.m_Format;
+        m_Width = other.m_Width;
+        m_Height = other.m_Height;
+        m_MipLevels = other.m_MipLevels;
+        m_LayerCount = other.m_LayerCount;
 
         other.m_Allocator = nullptr;
         other.m_PhysicalDevice = nullptr;
@@ -96,6 +110,11 @@ Image& Image::operator=(Image&& other) noexcept
         other.m_Image = VK_NULL_HANDLE;
         other.m_Allocation = VK_NULL_HANDLE;
         other.m_ImageView = VK_NULL_HANDLE;
+        other.m_Format = VK_FORMAT_UNDEFINED;
+        other.m_Width = 0;
+        other.m_Height = 0;
+        other.m_MipLevels = 1;
+        other.m_LayerCount = 1;
     }
 
     return *this;
@@ -130,12 +149,69 @@ void Image::cleanup()
     }
 }
 
+VkImageView Image::createLayerView(
+    uint32_t layer,
+    uint32_t mipLevel,
+    VkImageAspectFlags aspectFlags) const
+{
+    if (layer >= m_LayerCount)
+    {
+        throw std::runtime_error("image layer view index out of range");
+    }
+
+    if (mipLevel >= m_MipLevels)
+    {
+        throw std::runtime_error("image mip view index out of range");
+    }
+
+    VkImageViewCreateInfo viewInfo{};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.image = m_Image;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = m_Format;
+    viewInfo.subresourceRange.aspectMask = aspectFlags;
+    viewInfo.subresourceRange.baseMipLevel = mipLevel;
+    viewInfo.subresourceRange.levelCount = 1;
+    viewInfo.subresourceRange.baseArrayLayer = layer;
+    viewInfo.subresourceRange.layerCount = 1;
+
+    VkImageView imageView = VK_NULL_HANDLE;
+
+    if (vkCreateImageView(
+        m_LogicalDevice->handle(),
+        &viewInfo,
+        nullptr,
+        &imageView) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create image layer view");
+    }
+
+    return imageView;
+}
+
 void Image::transitionLayout(
     VkCommandBuffer commandBuffer,
     VkFormat format,
     VkImageLayout oldLayout,
     VkImageLayout newLayout,
     uint32_t mipLevels)
+{
+    transitionLayout(
+        commandBuffer,
+        format,
+        oldLayout,
+        newLayout,
+        mipLevels,
+        1);
+}
+
+void Image::transitionLayout(
+    VkCommandBuffer commandBuffer,
+    VkFormat format,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout,
+    uint32_t mipLevels,
+    uint32_t layerCount)
 {
     VkImageMemoryBarrier2 barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
@@ -163,7 +239,7 @@ void Image::transitionLayout(
     barrier.subresourceRange.baseMipLevel = 0;
     barrier.subresourceRange.levelCount = mipLevels;
     barrier.subresourceRange.baseArrayLayer = 0;
-    barrier.subresourceRange.layerCount = 1;
+    barrier.subresourceRange.layerCount = layerCount;
 
     if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
         newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
@@ -193,6 +269,30 @@ void Image::transitionLayout(
             VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
             VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     }
+    else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
+        barrier.srcAccessMask = VK_ACCESS_2_NONE;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    }
     else
     {
         throw std::invalid_argument("unsupported image layout transition");
@@ -212,6 +312,21 @@ void Image::copyBufferToImage(
     uint32_t width,
     uint32_t height)
 {
+    copyBufferToImage(
+        commandBuffer,
+        buffer,
+        width,
+        height,
+        1);
+}
+
+void Image::copyBufferToImage(
+    VkCommandBuffer commandBuffer,
+    VkBuffer buffer,
+    uint32_t width,
+    uint32_t height,
+    uint32_t layerCount)
+{
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
     region.bufferRowLength = 0;
@@ -220,7 +335,7 @@ void Image::copyBufferToImage(
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.mipLevel = 0;
     region.imageSubresource.baseArrayLayer = 0;
-    region.imageSubresource.layerCount = 1;
+    region.imageSubresource.layerCount = layerCount;
 
     region.imageOffset = { 0, 0, 0 };
     region.imageExtent = { width, height, 1 };

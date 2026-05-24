@@ -24,7 +24,10 @@ public:
         VkImageUsageFlags usage,
         VmaMemoryUsage memoryUsage,
         VkImageAspectFlags aspectFlags,
-        uint32_t mipLevels);
+        uint32_t mipLevels,
+        uint32_t layerCount = 1,
+        VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_2D,
+        VkImageCreateFlags flags = 0);
 
     ~Image();
 
@@ -37,6 +40,17 @@ public:
     VkImage handle() const { return m_Image; }
     VkImageView view() const { return m_ImageView; }
 
+    VkFormat format() const { return m_Format; }
+    uint32_t width() const { return m_Width; }
+    uint32_t height() const { return m_Height; }
+    uint32_t mipLevels() const { return m_MipLevels; }
+    uint32_t layerCount() const { return m_LayerCount; }
+
+    VkImageView createLayerView(
+        uint32_t layer,
+        uint32_t mipLevel = 0,
+        VkImageAspectFlags aspectFlags = VK_IMAGE_ASPECT_COLOR_BIT) const;
+
     void transitionLayout(
         VkCommandBuffer commandBuffer,
         VkFormat format,
@@ -44,11 +58,26 @@ public:
         VkImageLayout newLayout,
         uint32_t mipLevels);
 
+    void transitionLayout(
+        VkCommandBuffer commandBuffer,
+        VkFormat format,
+        VkImageLayout oldLayout,
+        VkImageLayout newLayout,
+        uint32_t mipLevels,
+        uint32_t layerCount);
+
     void copyBufferToImage(
         VkCommandBuffer commandBuffer,
         VkBuffer buffer,
         uint32_t width,
         uint32_t height);
+
+    void copyBufferToImage(
+        VkCommandBuffer commandBuffer,
+        VkBuffer buffer,
+        uint32_t width,
+        uint32_t height,
+        uint32_t layerCount);
 
     void generateMipmaps(
         VkCommandBuffer commandBuffer,
@@ -68,4 +97,10 @@ private:
     VkImage m_Image = VK_NULL_HANDLE;
     VmaAllocation m_Allocation = VK_NULL_HANDLE;
     VkImageView m_ImageView = VK_NULL_HANDLE;
+
+    VkFormat m_Format = VK_FORMAT_UNDEFINED;
+    uint32_t m_Width = 0;
+    uint32_t m_Height = 0;
+    uint32_t m_MipLevels = 1;
+    uint32_t m_LayerCount = 1;
 };
