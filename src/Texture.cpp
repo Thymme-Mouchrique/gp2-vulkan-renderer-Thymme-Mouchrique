@@ -22,7 +22,18 @@ Texture::Texture(
     m_CommandSystem(&commandSystem),
     m_Allocator(&allocator)
 {
-    createTextureImage(filename, format);
+
+    const bool isHDR = filename.ends_with(".hdr");
+
+    if (isHDR)
+    {
+        createHDRTextureImage(filename);
+    }
+    else
+    {
+        createTextureImage(filename, format);
+    }
+
     createTextureSampler();
 }
 
@@ -246,7 +257,111 @@ void Texture::createTextureImageFromMemory(
     vkDestroyBuffer(m_LogicalDevice->handle(), stagingBuffer, nullptr);
     vkFreeMemory(m_LogicalDevice->handle(), stagingBufferMemory, nullptr);
 }
+void Texture::createHDRTextureImage(const std::string& filename)
+{
+    int texWidth = 0;
+    int texHeight = 0;
+    int texChannels = 0;
 
+    float* pixels = stbi_loadf(
+        filename.c_str(),
+        &texWidth,
+        &texHeight,
+        &texChannels,
+        STBI_rgb_alpha);
+
+    if (!pixels)
+    {
+        throw std::runtime_error(
+            "failed to load HDR image: " + filename);
+    }
+
+    VkDeviceSize imageSize =
+        static_cast<VkDeviceSize>(texWidth) *
+        static_cast<VkDeviceSize>(texHeight) *
+        4 *
+        sizeof(float);
+
+    m_Width = static_cast<uint32_t>(texWidth);
+    m_Height = static_cast<uint32_t>(texHeight);
+    m_MipLevels = 1;
+
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
+
+    createBuffer(
+        imageSize,
+        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        stagingBuffer,
+        stagingBufferMemory);
+
+    void* data = nullptr;
+
+    vkMapMemory(
+        m_LogicalDevice->handle(),
+        stagingBufferMemory,
+        0,
+        imageSize,
+        0,
+        &data);
+
+    memcpy(data, pixels, static_cast<size_t>(imageSize));
+
+    vkUnmapMemory(m_LogicalDevice->handle(), stagingBufferMemory);
+
+    stbi_image_free(pixels);
+
+    m_Image = Image(
+        *m_Allocator,
+        *m_PhysicalDevice,
+        *m_LogicalDevice,
+        m_Width,
+        m_Height,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1);
+
+    VkCommandBuffer commandBuffer =
+        m_CommandSystem->beginSingleTime();
+
+    m_Image.transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        1);
+
+    m_Image.copyBufferToImage(
+        commandBuffer,
+        stagingBuffer,
+        m_Width,
+        m_Height);
+
+    m_Image.transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        1);
+
+    m_CommandSystem->endSingleTime(commandBuffer);
+
+    vkDestroyBuffer(
+        m_LogicalDevice->handle(),
+        stagingBuffer,
+        nullptr);
+
+    vkFreeMemory(
+        m_LogicalDevice->handle(),
+        stagingBufferMemory,
+        nullptr);
+}
 void Texture::createTextureSampler()
 {
     VkSamplerCreateInfo samplerInfo{};

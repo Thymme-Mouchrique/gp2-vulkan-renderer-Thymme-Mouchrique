@@ -54,7 +54,7 @@ private:
         int height,
         int channels,
         VkFormat format);
-
+    void createHDRTextureImage(const std::string& filename);
     void createTextureSampler();
 
     uint32_t findMemoryType(
