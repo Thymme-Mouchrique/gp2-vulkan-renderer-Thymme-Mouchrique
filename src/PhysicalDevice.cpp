@@ -24,28 +24,72 @@ PhysicalDevice::PhysicalDevice(VkInstance instance, VkSurfaceKHR surface)
 void PhysicalDevice::pick(VkInstance instance, VkSurfaceKHR surface)
 {
     uint32_t deviceCount = 0;
-    vkEnumeratePhysicalDevices(m_Instance, &deviceCount, nullptr);
+    vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
 
-    if (deviceCount == 0) {
+    if (deviceCount == 0)
+    {
         throw std::runtime_error("failed to find GPUs with Vulkan support!");
     }
 
     std::vector<VkPhysicalDevice> devices(deviceCount);
-    vkEnumeratePhysicalDevices(m_Instance, &deviceCount, devices.data());
+    vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
 
-    for (const auto& device : devices) {
-        if (isSuitable(device, surface)) {
+    VkPhysicalDevice fallbackDevice = VK_NULL_HANDLE;
+
+    for (const auto& device : devices)
+    {
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(device, &properties);
+
+        std::cout << "Found GPU: "
+            << properties.deviceName
+            << std::endl;
+
+        std::cout << "maxPerStageDescriptorSamplers: "
+            << properties.limits.maxPerStageDescriptorSamplers
+            << std::endl;
+
+        if (!isSuitable(device, surface))
+        {
+            continue;
+        }
+
+        if (fallbackDevice == VK_NULL_HANDLE)
+        {
+            fallbackDevice = device;
+        }
+
+        if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU &&
+            std::string(properties.deviceName).find("NVIDIA") != std::string::npos)
+        {
             m_Device = device;
             m_QueueFamilies = findQueueFamilies(device, surface);
-            break;
+
+            std::cout << "Selected GPU: "
+                << properties.deviceName
+                << std::endl;
+
+            return;
         }
     }
 
-    if (m_Device == VK_NULL_HANDLE) {
-        throw std::runtime_error("failed to find a suitable GPU!");
-    }
-}
+    if (fallbackDevice != VK_NULL_HANDLE)
+    {
+        m_Device = fallbackDevice;
+        m_QueueFamilies = findQueueFamilies(fallbackDevice, surface);
 
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(m_Device, &properties);
+
+        std::cout << "Selected fallback GPU: "
+            << properties.deviceName
+            << std::endl;
+
+        return;
+    }
+
+    throw std::runtime_error("failed to find a suitable GPU!");
+}
 bool PhysicalDevice::isSuitable(VkPhysicalDevice device, VkSurfaceKHR surface)
 {
     QueueFamilyIndices indices = findQueueFamilies(device, surface);

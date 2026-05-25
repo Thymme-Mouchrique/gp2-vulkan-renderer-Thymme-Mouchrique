@@ -27,6 +27,10 @@
 
 #include "DepthPrepassPipeline.h"
 #include "LightingSystem.h"
+
+#include "CubeMapPipeline.h"
+#include "CubeMapDescriptorManager.h"
+
 class Renderer
 {
 public:
@@ -46,6 +50,9 @@ private:
     void createGBufferResources();
 
     void createUniformBuffers();
+
+    void createIBLResources();
+    void destroyIBLResources();
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -79,6 +86,12 @@ private:
 
     // Command system
     CommandSystem m_CommandSystem;
+
+    std::unique_ptr<Texture> m_EnvironmentHDR;
+    std::unique_ptr<Image> m_EnvironmentCubeMap;
+
+    CubeMapPipeline m_CubeMapPipeline;
+    CubeMapDescriptorManager m_CubeMapDescriptorManager;
 
     // Sync
     SyncObjects m_SyncObjects;

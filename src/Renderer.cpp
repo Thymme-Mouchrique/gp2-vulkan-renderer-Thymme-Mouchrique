@@ -111,7 +111,7 @@ Renderer::Renderer(
         m_CommandSystem,
         m_Allocator,
         std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf");
-        //std::string(ASSET_DIR) + "/3DProj/1GD29_Mouchrique_Thymme_Retake.gltf");
+    //std::string(ASSET_DIR) + "/3DProj/1GD29_Mouchrique_Thymme_Retake.gltf");
 
     m_TextureRefs.clear();
 
@@ -125,6 +125,43 @@ Renderer::Renderer(
             refs.end());
     }
 
+    std::cout << "Raw texture refs: "
+        << m_TextureRefs.size()
+        << std::endl;
+
+    std::vector<Texture*> uniqueTextureRefs;
+    uniqueTextureRefs.reserve(m_TextureRefs.size());
+
+    for (Texture* texture : m_TextureRefs)
+    {
+        if (texture == nullptr)
+        {
+            continue;
+        }
+
+        const bool alreadyAdded =
+            std::find(
+                uniqueTextureRefs.begin(),
+                uniqueTextureRefs.end(),
+                texture) != uniqueTextureRefs.end();
+
+        if (!alreadyAdded)
+        {
+            uniqueTextureRefs.push_back(texture);
+        }
+    }
+
+    m_TextureRefs = std::move(uniqueTextureRefs);
+
+    std::cout << "Unique texture refs: "
+        << m_TextureRefs.size()
+        << std::endl;
+
+    if (m_TextureRefs.size() > DescriptorManager::MAX_TEXTURES)
+    {
+        throw std::runtime_error("too many textures for descriptor array");
+    }
+
     m_Camera.setPosition({ 10.0f, 1.5f, 0.0f });
     m_Camera.setRotation(0.0f, -glm::pi<float>());
 
@@ -132,7 +169,9 @@ Renderer::Renderer(
 
     createUniformBuffers();
 
-    m_LightingSystem.createBuffers(m_Allocator,MAX_FRAMES_IN_FLIGHT);
+    m_LightingSystem.createBuffers(
+        m_Allocator,
+        MAX_FRAMES_IN_FLIGHT);
 
     m_DescriptorManager = DescriptorManager(
         m_LogicalDevice,
@@ -140,6 +179,19 @@ Renderer::Renderer(
         m_UniformBuffers,
         m_TextureRefs,
         MAX_FRAMES_IN_FLIGHT);
+
+    m_CubeMapPipeline = CubeMapPipeline(
+        m_LogicalDevice,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        std::string(SHADER_DIR) + "/cubemap.vert.spv",
+        std::string(SHADER_DIR) + "/equirect_to_cubemap.frag.spv");
+
+    createIBLResources();
+
+    m_CubeMapDescriptorManager = CubeMapDescriptorManager(
+        m_LogicalDevice,
+        m_CubeMapPipeline.descriptorSetLayout(),
+        *m_EnvironmentHDR);
 
     m_LightingDescriptorManager = LightingDescriptorManager(
         m_LogicalDevice,
@@ -256,7 +308,7 @@ void Renderer::drawFrame()
     VkCommandBufferSubmitInfo commandBufferInfo{};
     commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
     commandBufferInfo.commandBuffer = commandBuffer;
-    commandBufferInfo.deviceMask = 0;
+    commandBufferInfo.deviceMask = 1;
 
     VkSemaphoreSubmitInfo signalSemaphoreInfo{};
     signalSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
@@ -364,6 +416,12 @@ void Renderer::recreateSwapChain()
         std::string(SHADER_DIR) + "/fullscreen.vert.spv",
         std::string(SHADER_DIR) + "/tonemap.frag.spv");
 
+    m_CubeMapPipeline = CubeMapPipeline(
+        m_LogicalDevice,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        std::string(SHADER_DIR) + "/cubemap.vert.spv",
+        std::string(SHADER_DIR) + "/equirect_to_cubemap.frag.spv");
+
     m_DescriptorManager = DescriptorManager(
         m_LogicalDevice,
         m_Pipeline.descriptorSetLayout(),
@@ -415,6 +473,9 @@ void Renderer::cleanup()
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager{};
     m_LightingDescriptorManager = LightingDescriptorManager{};
     m_DescriptorManager = DescriptorManager{};
+
+	m_EnvironmentCubeMap.reset();
+    m_EnvironmentHDR.reset();
 
     cleanupSwapChain();
 
@@ -690,6 +751,34 @@ void Renderer::createUniformBuffers()
 
         m_UniformBuffers.push_back(std::move(buffer));
     }
+}
+
+void Renderer::createIBLResources()
+{
+    m_EnvironmentHDR = std::make_unique<Texture>(
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        m_CommandSystem,
+        m_Allocator,
+        std::string(TEXTURE_DIR) + "/hdr/circus_arena_4k.hdr");
+
+    m_EnvironmentCubeMap = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        512,
+        512,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT |
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1,
+        6,
+        VK_IMAGE_VIEW_TYPE_CUBE,
+        VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
 }
 
 VkFormat Renderer::findSupportedFormat(
