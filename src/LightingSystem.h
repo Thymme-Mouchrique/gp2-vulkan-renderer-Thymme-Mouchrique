@@ -32,6 +32,7 @@ struct LightBufferObject
 struct LightingCameraBufferObject
 {
     glm::vec4 cameraPosition;
+    glm::mat4 inverseViewProjection;
 };
 
 class LightingSystem

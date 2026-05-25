@@ -193,6 +193,8 @@ Renderer::Renderer(
         m_CubeMapPipeline.descriptorSetLayout(),
         *m_EnvironmentHDR);
 
+    renderEquirectangularToCubeMap();
+
     m_LightingDescriptorManager = LightingDescriptorManager(
         m_LogicalDevice,
         m_LightingPipeline.descriptorSetLayout(),
@@ -200,6 +202,7 @@ Renderer::Renderer(
         *m_GBufferNormal,
         *m_GBufferMaterial,
         *m_GBufferPosition,
+        *m_EnvironmentCubeMap,
         m_LightingSystem.lightBuffers(),
         m_LightingSystem.cameraBuffers(),
         MAX_FRAMES_IN_FLIGHT);
@@ -436,6 +439,7 @@ void Renderer::recreateSwapChain()
         *m_GBufferNormal,
         *m_GBufferMaterial,
         *m_GBufferPosition,
+        *m_EnvironmentCubeMap,
         m_LightingSystem.lightBuffers(),
         m_LightingSystem.cameraBuffers(),
         MAX_FRAMES_IN_FLIGHT);
@@ -779,6 +783,137 @@ void Renderer::createIBLResources()
         6,
         VK_IMAGE_VIEW_TYPE_CUBE,
         VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
+}
+
+void Renderer::renderEquirectangularToCubeMap()
+{
+    VkCommandBuffer commandBuffer =
+        m_CommandSystem.beginSingleTime();
+
+    m_EnvironmentCubeMap->transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        1,
+        6);
+
+    for (uint32_t face = 0; face < 6; ++face)
+    {
+        VkImageView faceView =
+            m_EnvironmentCubeMap->createLayerView(face);
+
+        VkRenderingAttachmentInfo colorAttachment{};
+        colorAttachment.sType =
+            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+
+        colorAttachment.imageView = faceView;
+        colorAttachment.imageLayout =
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
+        VkClearValue clearValue{};
+        clearValue.color =
+        {
+            {0.0f, 0.0f, 0.0f, 1.0f}
+        };
+
+        colorAttachment.clearValue = clearValue;
+
+        VkRenderingInfo renderingInfo{};
+        renderingInfo.sType =
+            VK_STRUCTURE_TYPE_RENDERING_INFO;
+
+        renderingInfo.renderArea.offset = { 0, 0 };
+        renderingInfo.renderArea.extent = { 512, 512 };
+
+        renderingInfo.layerCount = 1;
+        renderingInfo.colorAttachmentCount = 1;
+        renderingInfo.pColorAttachments = &colorAttachment;
+
+        vkCmdBeginRendering(
+            commandBuffer,
+            &renderingInfo);
+
+        VkViewport viewport{};
+        viewport.x = 0.0f;
+        viewport.y = 0.0f;
+        viewport.width = 512.0f;
+        viewport.height = 512.0f;
+        viewport.minDepth = 0.0f;
+        viewport.maxDepth = 1.0f;
+
+        vkCmdSetViewport(
+            commandBuffer,
+            0,
+            1,
+            &viewport);
+
+        VkRect2D scissor{};
+        scissor.offset = { 0, 0 };
+        scissor.extent = { 512, 512 };
+
+        vkCmdSetScissor(
+            commandBuffer,
+            0,
+            1,
+            &scissor);
+
+        vkCmdBindPipeline(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_CubeMapPipeline.handle());
+
+        VkDescriptorSet descriptorSet =
+            m_CubeMapDescriptorManager.set();
+
+        vkCmdBindDescriptorSets(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_CubeMapPipeline.layout(),
+            0,
+            1,
+            &descriptorSet,
+            0,
+            nullptr);
+
+        struct PushConstants
+        {
+            int faceIndex;
+        };
+
+        PushConstants push{};
+        push.faceIndex = static_cast<int>(face);
+
+        vkCmdPushConstants(
+            commandBuffer,
+            m_CubeMapPipeline.layout(),
+            VK_SHADER_STAGE_FRAGMENT_BIT,
+            0,
+            sizeof(PushConstants),
+            &push);
+
+        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+        vkCmdEndRendering(commandBuffer);
+
+        vkDestroyImageView(
+            m_LogicalDevice.handle(),
+            faceView,
+            nullptr);
+    }
+
+    m_EnvironmentCubeMap->transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        1,
+        6);
+
+    m_CommandSystem.endSingleTime(commandBuffer);
 }
 
 VkFormat Renderer::findSupportedFormat(

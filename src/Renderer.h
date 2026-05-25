@@ -52,7 +52,8 @@ private:
     void createUniformBuffers();
 
     void createIBLResources();
-    void destroyIBLResources();
+
+    void renderEquirectangularToCubeMap();
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,

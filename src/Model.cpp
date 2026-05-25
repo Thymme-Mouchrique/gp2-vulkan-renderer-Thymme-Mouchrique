@@ -26,7 +26,7 @@ namespace
         int metallicRoughnessTextureIndex = 0;
         int normalTextureIndex = 0;
 
-        float metallicFactor = 1.0f;
+        float metallicFactor = 0.0f;
         float roughnessFactor = 1.0f;
 
         int hasMetallicRoughnessTexture = 0;

@@ -78,13 +78,15 @@ void LightingSystem::updateLightBuffer(uint32_t currentFrame)
         sizeof(lightBuffer));
 }
 
-void LightingSystem::updateCameraBuffer(uint32_t currentFrame,const Camera& camera)
+void LightingSystem::updateCameraBuffer(
+    uint32_t currentFrame,
+    const Camera& camera)
 {
     LightingCameraBufferObject cameraBuffer{};
 
     cameraBuffer.cameraPosition = glm::vec4(camera.position(), 1.0f);
 
-    m_CameraBuffers[currentFrame].write(
-        &cameraBuffer,
-        sizeof(cameraBuffer));
+    cameraBuffer.inverseViewProjection = glm::inverse(camera.projection() * camera.view());
+
+    m_CameraBuffers[currentFrame].write(&cameraBuffer, sizeof(cameraBuffer));
 }
