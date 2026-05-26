@@ -12,6 +12,7 @@ LightingDescriptorManager::LightingDescriptorManager(
     Image& materialImage,
     Image& positionImage,
     Image& environmentCubeMap,
+    Image& irradianceMap,
     const std::vector<Buffer>& lightBuffers,
     const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
@@ -27,6 +28,7 @@ LightingDescriptorManager::LightingDescriptorManager(
         materialImage,
         positionImage,
 		environmentCubeMap,
+		irradianceMap,
         lightBuffers,
         lightingCameraBuffers,
         maxFramesInFlight);
@@ -100,6 +102,7 @@ void LightingDescriptorManager::recreate(
     Image& materialImage,
     Image& positionImage,
     Image& environmentCubeMap,
+    Image& irradianceMap,
     const std::vector<Buffer>& lightBuffers,
     const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
@@ -116,6 +119,7 @@ void LightingDescriptorManager::recreate(
         materialImage,
         positionImage,
         environmentCubeMap,
+        irradianceMap,
         lightBuffers,
         lightingCameraBuffers,
         maxFramesInFlight);
@@ -159,7 +163,7 @@ void LightingDescriptorManager::createDescriptorPool(uint32_t maxFramesInFlight)
     std::array<VkDescriptorPoolSize, 3> poolSizes{};
 
     poolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    poolSizes[0].descriptorCount = maxFramesInFlight * 5;
+    poolSizes[0].descriptorCount = maxFramesInFlight * 6;
 
     poolSizes[1].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     poolSizes[1].descriptorCount = maxFramesInFlight;
@@ -192,6 +196,7 @@ void LightingDescriptorManager::createDescriptorSets(
     Image& materialImage,
     Image& positionImage,
     Image& environmentCubeMap,
+    Image& irradianceMap,
     const std::vector<Buffer>& lightBuffers,
     const std::vector<Buffer>& lightingCameraBuffers,
     uint32_t maxFramesInFlight)
@@ -244,11 +249,17 @@ void LightingDescriptorManager::createDescriptorSets(
         lightBufferInfo.range = lightBuffers[i].size();
 
         VkDescriptorBufferInfo lightingCameraBufferInfo{};
-        lightingCameraBufferInfo.buffer =
-            lightingCameraBuffers[i].handle();
+        lightingCameraBufferInfo.buffer = lightingCameraBuffers[i].handle();
         lightingCameraBufferInfo.offset = 0;
-        lightingCameraBufferInfo.range =
-            lightingCameraBuffers[i].size();
+        lightingCameraBufferInfo.range = lightingCameraBuffers[i].size();
+
+        VkDescriptorImageInfo irradianceInfo{};
+        irradianceInfo.imageLayout =
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        irradianceInfo.imageView = irradianceMap.view();
+
+        irradianceInfo.sampler = m_Sampler;
 
         VkDescriptorImageInfo environmentInfo{};
         environmentInfo.imageLayout =
@@ -258,7 +269,7 @@ void LightingDescriptorManager::createDescriptorSets(
 
         environmentInfo.sampler = m_Sampler;
 
-        std::array<VkWriteDescriptorSet, 7> writes{};
+        std::array<VkWriteDescriptorSet, 8> writes{};
 
         writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[0].dstSet = m_DescriptorSets[i];
@@ -302,16 +313,24 @@ void LightingDescriptorManager::createDescriptorSets(
         writes[5].descriptorCount = 1;
         writes[5].pBufferInfo = &lightingCameraBufferInfo;
         
-        writes[6].sType =
-            VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[6].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 
         writes[6].dstSet = m_DescriptorSets[i];
         writes[6].dstBinding = 6;
-        writes[6].descriptorType =
-            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[6].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 
         writes[6].descriptorCount = 1;
         writes[6].pImageInfo = &environmentInfo;
+
+        writes[7].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+
+        writes[7].dstSet = m_DescriptorSets[i];
+        writes[7].dstBinding = 7;
+
+        writes[7].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+
+        writes[7].descriptorCount = 1;
+        writes[7].pImageInfo = &irradianceInfo;
 
         vkUpdateDescriptorSets(
             m_LogicalDevice->handle(),

@@ -54,6 +54,7 @@ private:
     void createIBLResources();
 
     void renderEquirectangularToCubeMap();
+    void renderIrradianceMap();
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -93,6 +94,11 @@ private:
 
     CubeMapPipeline m_CubeMapPipeline;
     CubeMapDescriptorManager m_CubeMapDescriptorManager;
+
+    // irradiance
+    std::unique_ptr<Image> m_IrradianceMap;
+    CubeMapPipeline m_IrradiancePipeline;
+    CubeMapDescriptorManager m_IrradianceDescriptorManager;
 
     // Sync
     SyncObjects m_SyncObjects;

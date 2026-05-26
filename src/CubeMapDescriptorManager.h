@@ -4,6 +4,7 @@
 
 #include "LogicalDevice.h"
 #include "Texture.h"
+#include "Image.h"
 
 class CubeMapDescriptorManager
 {
@@ -13,7 +14,7 @@ public:
     CubeMapDescriptorManager(
         LogicalDevice& logicalDevice,
         VkDescriptorSetLayout descriptorSetLayout,
-        Texture& sourceTexture);
+        Image& sourceImage);
 
     ~CubeMapDescriptorManager();
 
@@ -30,10 +31,10 @@ private:
 
     void createSampler();
     void createDescriptorPool();
+
     void createDescriptorSet(
         VkDescriptorSetLayout descriptorSetLayout,
-        Texture& sourceTexture);
-
+        Image& sourceImage);
 private:
     LogicalDevice* m_LogicalDevice = nullptr;
 

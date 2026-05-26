@@ -6,12 +6,12 @@
 CubeMapDescriptorManager::CubeMapDescriptorManager(
     LogicalDevice& logicalDevice,
     VkDescriptorSetLayout descriptorSetLayout,
-    Texture& sourceTexture)
+    Image& sourceImage)
     : m_LogicalDevice(&logicalDevice)
 {
     createSampler();
     createDescriptorPool();
-    createDescriptorSet(descriptorSetLayout, sourceTexture);
+    createDescriptorSet(descriptorSetLayout, sourceImage);
 }
 
 CubeMapDescriptorManager::~CubeMapDescriptorManager()
@@ -138,7 +138,7 @@ void CubeMapDescriptorManager::createDescriptorPool()
 
 void CubeMapDescriptorManager::createDescriptorSet(
     VkDescriptorSetLayout descriptorSetLayout,
-    Texture& sourceTexture)
+    Image& sourceImage)
 {
     VkDescriptorSetAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -157,7 +157,7 @@ void CubeMapDescriptorManager::createDescriptorSet(
 
     VkDescriptorImageInfo imageInfo{};
     imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    imageInfo.imageView = sourceTexture.imageView();
+    imageInfo.imageView = sourceImage.view();
     imageInfo.sampler = m_Sampler;
 
     VkWriteDescriptorSet write{};

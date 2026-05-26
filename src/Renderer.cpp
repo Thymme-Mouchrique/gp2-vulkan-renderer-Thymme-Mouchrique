@@ -186,14 +186,27 @@ Renderer::Renderer(
         std::string(SHADER_DIR) + "/cubemap.vert.spv",
         std::string(SHADER_DIR) + "/equirect_to_cubemap.frag.spv");
 
+    m_IrradiancePipeline = CubeMapPipeline(
+        m_LogicalDevice,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        std::string(SHADER_DIR) + "/cubemap.vert.spv",
+        std::string(SHADER_DIR) + "/irradiance_convolution.frag.spv");
+
     createIBLResources();
 
     m_CubeMapDescriptorManager = CubeMapDescriptorManager(
         m_LogicalDevice,
         m_CubeMapPipeline.descriptorSetLayout(),
-        *m_EnvironmentHDR);
+        m_EnvironmentHDR->image());
 
     renderEquirectangularToCubeMap();
+
+    m_IrradianceDescriptorManager = CubeMapDescriptorManager(
+        m_LogicalDevice,
+        m_IrradiancePipeline.descriptorSetLayout(),
+        *m_EnvironmentCubeMap);
+
+    renderIrradianceMap();
 
     m_LightingDescriptorManager = LightingDescriptorManager(
         m_LogicalDevice,
@@ -203,6 +216,7 @@ Renderer::Renderer(
         *m_GBufferMaterial,
         *m_GBufferPosition,
         *m_EnvironmentCubeMap,
+		*m_IrradianceMap,
         m_LightingSystem.lightBuffers(),
         m_LightingSystem.cameraBuffers(),
         MAX_FRAMES_IN_FLIGHT);
@@ -391,6 +405,7 @@ void Renderer::recreateSwapChain()
     m_LightingDescriptorManager = LightingDescriptorManager{};
     m_DescriptorManager = DescriptorManager{};
 
+
     cleanupSwapChain();
     m_CurrentFrame = 0;
 
@@ -440,6 +455,7 @@ void Renderer::recreateSwapChain()
         *m_GBufferMaterial,
         *m_GBufferPosition,
         *m_EnvironmentCubeMap,
+        *m_IrradianceMap,
         m_LightingSystem.lightBuffers(),
         m_LightingSystem.cameraBuffers(),
         MAX_FRAMES_IN_FLIGHT);
@@ -479,6 +495,16 @@ void Renderer::cleanup()
     m_DescriptorManager = DescriptorManager{};
 
 	m_EnvironmentCubeMap.reset();
+    m_EnvironmentHDR.reset();
+
+    m_IrradianceDescriptorManager = CubeMapDescriptorManager{};
+    m_CubeMapDescriptorManager = CubeMapDescriptorManager{};
+
+    m_IrradiancePipeline = CubeMapPipeline{};
+    m_CubeMapPipeline = CubeMapPipeline{};
+
+    m_IrradianceMap.reset();
+    m_EnvironmentCubeMap.reset();
     m_EnvironmentHDR.reset();
 
     cleanupSwapChain();
@@ -783,6 +809,24 @@ void Renderer::createIBLResources()
         6,
         VK_IMAGE_VIEW_TYPE_CUBE,
         VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
+
+    m_IrradianceMap = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        64,
+        64,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT |
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        1,
+        6,
+        VK_IMAGE_VIEW_TYPE_CUBE,
+        VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
 }
 
 void Renderer::renderEquirectangularToCubeMap()
@@ -914,7 +958,118 @@ void Renderer::renderEquirectangularToCubeMap()
         6);
 
     m_CommandSystem.endSingleTime(commandBuffer);
+
 }
+
+void Renderer::renderIrradianceMap()
+{
+    VkCommandBuffer commandBuffer =
+        m_CommandSystem.beginSingleTime();
+
+    m_IrradianceMap->transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        1,
+        6);
+
+    for (uint32_t face = 0; face < 6; ++face)
+    {
+        VkImageView faceView =
+            m_IrradianceMap->createLayerView(face);
+
+        VkRenderingAttachmentInfo colorAttachment{};
+        colorAttachment.sType =
+            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        colorAttachment.imageView = faceView;
+        colorAttachment.imageLayout =
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        colorAttachment.clearValue.color =
+        {
+            {0.0f, 0.0f, 0.0f, 1.0f}
+        };
+
+        VkRenderingInfo renderingInfo{};
+        renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+        renderingInfo.renderArea.offset = { 0, 0 };
+        renderingInfo.renderArea.extent = { 64, 64 };
+        renderingInfo.layerCount = 1;
+        renderingInfo.colorAttachmentCount = 1;
+        renderingInfo.pColorAttachments = &colorAttachment;
+
+        vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+        VkViewport viewport{};
+        viewport.width = 64.0f;
+        viewport.height = 64.0f;
+        viewport.minDepth = 0.0f;
+        viewport.maxDepth = 1.0f;
+
+        VkRect2D scissor{};
+        scissor.offset = { 0, 0 };
+        scissor.extent = { 64, 64 };
+
+        vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+        vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+        vkCmdBindPipeline(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_IrradiancePipeline.handle());
+
+        VkDescriptorSet descriptorSet =
+            m_IrradianceDescriptorManager.set();
+
+        vkCmdBindDescriptorSets(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_IrradiancePipeline.layout(),
+            0,
+            1,
+            &descriptorSet,
+            0,
+            nullptr);
+
+        struct PushConstants
+        {
+            int faceIndex;
+        };
+
+        PushConstants push{};
+        push.faceIndex = static_cast<int>(face);
+
+        vkCmdPushConstants(
+            commandBuffer,
+            m_IrradiancePipeline.layout(),
+            VK_SHADER_STAGE_FRAGMENT_BIT,
+            0,
+            sizeof(PushConstants),
+            &push);
+
+        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+        vkCmdEndRendering(commandBuffer);
+
+        vkDestroyImageView(
+            m_LogicalDevice.handle(),
+            faceView,
+            nullptr);
+    }
+
+    m_IrradianceMap->transitionLayout(
+        commandBuffer,
+        VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        1,
+        6);
+
+    m_CommandSystem.endSingleTime(commandBuffer);
+}
+
 
 VkFormat Renderer::findSupportedFormat(
     const std::vector<VkFormat>& candidates,

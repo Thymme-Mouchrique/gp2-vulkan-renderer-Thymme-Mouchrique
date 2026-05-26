@@ -35,6 +35,9 @@ public:
 
     ~Texture();
 
+    Image& image() { return m_Image; }
+    const Image& image() const { return m_Image; }
+
     Texture(const Texture&) = delete;
     Texture& operator=(const Texture&) = delete;
 
@@ -42,6 +45,7 @@ public:
     Texture& operator=(Texture&& other) noexcept;
 
     VkImageView imageView() const { return m_Image.view(); }
+
     VkSampler sampler() const { return m_Sampler; }
 
 private:

@@ -21,6 +21,7 @@ public:
         Image& materialImage,
         Image& positionImage,
         Image& environmentCubeMap,
+        Image& irradianceMap,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
@@ -45,6 +46,7 @@ public:
         Image& materialImage,
         Image& positionImage,
         Image& environmentCubeMap,
+        Image& irradianceMap,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
@@ -62,6 +64,7 @@ private:
         Image& materialImage,
         Image& positionImage,
         Image& environmentCubeMap,
+        Image& irradianceMap,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);

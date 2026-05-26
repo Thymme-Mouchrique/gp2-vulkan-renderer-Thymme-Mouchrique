@@ -14,6 +14,9 @@ layout(binding = 5) uniform LightingCameraData
 layout(set = 0, binding = 6)
 uniform samplerCube environmentMap;
 
+layout(set = 0, binding = 7)
+uniform samplerCube irradianceMap;
+
 struct PointLight
 {
     vec4 position;
@@ -231,13 +234,10 @@ void main()
             roughness);
     }
 
-    vec3 environmentDirection = normal;
-    environmentDirection.y *= -1.0;
+    vec3 irradianceDirection = normal;
+    irradianceDirection.y *= -1.0;
 
-    vec3 ambient =
-        texture(environmentMap, environmentDirection).rgb *
-        albedo *
-        0.2;
+    vec3 ambient = texture(irradianceMap, irradianceDirection).rgb * albedo;
 
     outColor = vec4(ambient + finalLighting, 1.0);
 }
