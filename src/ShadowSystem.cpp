@@ -227,7 +227,7 @@ void ShadowSystem::updateLightMatrix(const std::vector<Model>& models)
         }
     }
 
-    constexpr float padding = 80.0f;
+    constexpr float padding = 50.0f;
 
     const float nearPlane = std::max(0.1f, -maxLS.z - padding);
 
@@ -319,7 +319,7 @@ void ShadowSystem::recordPass(
         vkCmdPushConstants(
             commandBuffer,
             shadowPipeline.layout(),
-            VK_SHADER_STAGE_VERTEX_BIT,
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
             0,
             sizeof(pushConstants),
             &pushConstants);

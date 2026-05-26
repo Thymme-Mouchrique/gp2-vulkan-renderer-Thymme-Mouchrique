@@ -54,8 +54,6 @@ vec3 WorldToShadowCoords(vec3 worldPosition)
     vec3 projCoords = lightSpace.xyz / lightSpace.w;
 
     projCoords.xy = projCoords.xy * 0.5 + 0.5;
-
-
     return projCoords;
 }
 
@@ -141,8 +139,18 @@ vec3 CalculateBRDF(
     return (kD * albedo / PI + specular) * radiance * nDotL;
 }
 
-float CalculateShadow(vec3 worldPosition)
+float CalculateShadow(
+    vec3 worldPosition,
+    vec3 normal,
+    vec3 lightDirection)
 {
+    float nDotL = dot(normal, lightDirection);
+
+    if (nDotL <= 0.02)
+    {
+        return 0.0;
+    }
+
     vec3 coords = WorldToShadowCoords(worldPosition);
 
     if (coords.x < 0.0 || coords.x > 1.0 ||
@@ -152,11 +160,27 @@ float CalculateShadow(vec3 worldPosition)
         return 1.0;
     }
 
-    float bias = 0.005;
+    float bias = 0.0005;
 
-    return texture(
-        shadowMap,
-        vec3(coords.xy, coords.z - bias));
+    vec2 texelSize =
+        1.0 / vec2(textureSize(shadowMap, 0));
+
+    float visibility = 0.0;
+
+    for (int x = -1; x <= 1; ++x)
+    {
+        for (int y = -1; y <= 1; ++y)
+        {
+            vec2 offset =
+                vec2(x, y) * texelSize;
+
+            visibility += texture(
+                shadowMap,
+                vec3(coords.xy + offset, coords.z - bias));
+        }
+    }
+
+    return visibility / 9.0;
 }
 
 void main()
@@ -243,7 +267,7 @@ void main()
                 metallic,
                 roughness);
 
-        float shadow = CalculateShadow(worldPosition);
+        float shadow = CalculateShadow(worldPosition, normal, lightDirection);
 
         finalLighting += directionalLighting * shadow;
     }
@@ -282,14 +306,11 @@ void main()
                 roughness);
     }
 
-    vec3 irradianceDirection =
-        normal;
+    vec3 irradianceDirection = normal;
 
-    irradianceDirection.y *=
-        -1.0;
+    irradianceDirection.y *= -1.0;
 
     vec3 ambient = texture(irradianceMap, irradianceDirection).rgb * albedo * 0.15;
 
-    outColor =
-        vec4(ambient + finalLighting, 1.0);
+    outColor = vec4(ambient + finalLighting, 1.0);
 }

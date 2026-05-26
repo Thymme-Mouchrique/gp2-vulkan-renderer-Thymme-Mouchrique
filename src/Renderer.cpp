@@ -150,10 +150,7 @@ void Renderer::drawFrame()
         throw std::runtime_error("failed to acquire swap chain image");
     }
 
-    vkResetFences(
-        m_LogicalDevice.handle(),
-        1,
-        &inFlightFence);
+    vkResetFences(m_LogicalDevice.handle(),1,&inFlightFence);
 
     VkCommandBuffer commandBuffer = m_CommandSystem.buffer(m_CurrentFrame);
 
@@ -406,7 +403,7 @@ void Renderer::createPipelines()
         m_SwapChain,
         m_GeometryPipeline.descriptorSetLayout(),
         std::string(SHADER_DIR) + "/shadow.vert.spv",
-        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        std::string(SHADER_DIR) + "/shadow.frag.spv",
         true,
         sizeof(ShadowPushConstants));
 
@@ -438,7 +435,7 @@ void Renderer::recreatePipelines()
     m_ShadowPipeline.recreate(
         m_SwapChain,
         std::string(SHADER_DIR) + "/shadow.vert.spv",
-        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        std::string(SHADER_DIR) + "/shadow.frag.spv",
         true);
 
     m_LightingPipeline.recreate(
@@ -1122,6 +1119,21 @@ void Renderer::recordDepthPrepass(VkCommandBuffer commandBuffer)
     renderingInfo.pDepthAttachment = &depthAttachment;
 
     vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+    VkViewport viewport{};
+    viewport.x = 0.0f;
+    viewport.y = 0.0f;
+    viewport.width = static_cast<float>(m_SwapChain.extent().width);
+    viewport.height = static_cast<float>(m_SwapChain.extent().height);
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+
+    VkRect2D scissor{};
+    scissor.offset = { 0, 0 };
+    scissor.extent = m_SwapChain.extent();
+
+    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
     vkCmdBindPipeline(
         commandBuffer,

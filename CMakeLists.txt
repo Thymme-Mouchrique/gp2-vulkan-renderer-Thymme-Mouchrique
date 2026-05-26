@@ -167,6 +167,8 @@ set(EQUIRECT_TO_CUBEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/equirect_to_cubemap.fr
 set(IRRADIANCE_CONVOLUTION_FRAG_SHADER "${SHADER_SOURCE_DIR}/irradiance_convolution.frag")
 
 set(SHADOW_VERT_SHADER "${SHADER_SOURCE_DIR}/shadow.vert")
+set(SHADOW_FRAG_SHADER "${SHADER_SOURCE_DIR}/shadow.frag")
+
 
 set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
 set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
@@ -183,6 +185,7 @@ set(EQUIRECT_TO_CUBEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/equirect_to_cubemap.fra
 set(IRRADIANCE_CONVOLUTION_FRAG_SPV "${COMPILED_SHADER_DIR}/irradiance_convolution.frag.spv")
 
 set(SHADOW_VERT_SPV "${COMPILED_SHADER_DIR}/shadow.vert.spv")
+set(SHADOW_FRAG_SPV "${COMPILED_SHADER_DIR}/shadow.frag.spv")
 
 function(compile_shader INPUT OUTPUT COMMENT_TEXT)
     add_custom_command(
@@ -258,7 +261,11 @@ compile_shader(
     "${SHADOW_VERT_SPV}"
     "Compiling shadow vertex shader"
 )
-
+compile_shader(
+    "${SHADOW_FRAG_SHADER}"
+    "${SHADOW_FRAG_SPV}"
+    "Compiling shadow fragment shader"
+)
 add_custom_target(compile_shaders ALL
     DEPENDS
         "${GEOMETRY_VERT_SPV}"
@@ -272,6 +279,7 @@ add_custom_target(compile_shaders ALL
         "${EQUIRECT_TO_CUBEMAP_FRAG_SPV}"
         "${IRRADIANCE_CONVOLUTION_FRAG_SPV}"
         "${SHADOW_VERT_SPV}"
+        "${SHADOW_FRAG_SPV}"
 )
 
 add_dependencies(${PROJECT_NAME} compile_shaders)
@@ -320,7 +328,11 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         "${IRRADIANCE_CONVOLUTION_FRAG_SPV}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/irradiance_convolution.frag.spv"
 
-         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${SHADOW_VERT_SPV}"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${SHADOW_VERT_SPV}"
+    "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${SHADOW_FRAG_SPV}"
+    "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.frag.spv"
 )

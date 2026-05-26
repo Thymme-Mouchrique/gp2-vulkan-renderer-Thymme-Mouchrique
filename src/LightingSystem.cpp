@@ -79,15 +79,10 @@ void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& d
     lightBuffer.lightCount = 0;
     lightBuffer.useDirectionalLight = 1;
 
-    lightBuffer.directionalLight.direction =
-        glm::vec4(glm::normalize(glm::vec3(-0.45f, -1.0f, -0.35f)), 0.0f);
+    lightBuffer.directionalLight.direction = glm::vec4(glm::normalize(directionalLightDirection), 0.0f);
+    lightBuffer.directionalLight.color = glm::vec4(14.0f, 13.0f, 11.0f, 1.0f);
 
-    lightBuffer.directionalLight.color =
-        glm::vec4(8.0f, 8.0f, 7.5f, 1.0f);
-
-    m_LightBuffers[currentFrame].write(
-        &lightBuffer,
-        sizeof(lightBuffer));
+    m_LightBuffers[currentFrame].write(&lightBuffer, sizeof(lightBuffer));
 }
 
 void LightingSystem::updateCameraBuffer(
