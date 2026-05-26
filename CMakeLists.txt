@@ -131,7 +131,7 @@ add_executable(${PROJECT_NAME}
 
     src/CubeMapDescriptorManager.h
     src/CubeMapDescriptorManager.cpp
- "src/RendererTypes.h")
+ "src/RendererTypes.h" "src/ShadowSystem.h" "src/ShadowSystem.cpp")
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${vma_SOURCE_DIR}/include

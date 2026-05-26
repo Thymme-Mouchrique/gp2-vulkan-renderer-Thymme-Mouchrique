@@ -36,9 +36,9 @@ void LightingSystem::createBuffers(VulkanAllocator& allocator, uint32_t maxFrame
     }
 }
 
-void LightingSystem::update(uint32_t currentFrame, const Camera& camera)
+void LightingSystem::update(uint32_t currentFrame, const Camera& camera, const glm::vec3& directionalLightDirection)
 {
-    updateLightBuffer(currentFrame);
+    updateLightBuffer(currentFrame, directionalLightDirection);
     updateCameraBuffer(currentFrame, camera);
 }
 
@@ -48,7 +48,7 @@ void LightingSystem::cleanup()
     m_LightBuffers.clear();
 }
 
-void LightingSystem::updateLightBuffer(uint32_t currentFrame)
+void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& directionalLightDirection)
 {
     /*LightBufferObject lightBuffer{};
 

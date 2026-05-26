@@ -44,7 +44,8 @@ public:
 
     void update(
         uint32_t currentFrame,
-        const Camera& camera);
+        const Camera& camera,
+        const glm::vec3& directionalLightDirection);
 
     void cleanup();
 
@@ -52,7 +53,7 @@ public:
     const std::vector<Buffer>& cameraBuffers() const { return m_CameraBuffers; }
 
 private:
-    void updateLightBuffer(uint32_t currentFrame);
+    void updateLightBuffer(uint32_t currentFrame, const glm::vec3& directionalLightDirection);
     void updateCameraBuffer(uint32_t currentFrame, const Camera& camera);
 
 private:
