@@ -1,153 +1,167 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
-#include <vector>
+
+#include <cstdint>
 #include <memory>
+#include <vector>
 
-#include "Window.h"
-#include "Instance.h"
-#include "PhysicalDevice.h"
-#include "LogicalDevice.h"
-#include "SwapChain.h"
-#include "Texture.h"
-#include "Buffer.h"
-#include "Pipeline.h"
-#include "DescriptorManager.h"
-#include "SyncObjects.h"
-#include "CommandSystem.h"
-#include "Mesh.h"
 #include "Camera.h"
-#include "Model.h"
-#include "VulkanAllocator.h"
-#include "LightingPipeline.h"
-#include "LightingDescriptorManager.h"
-
-#include "ToneMappingPipeline.h"
-#include "ToneMappingDescriptorManager.h"
-
-#include "DepthPrepassPipeline.h"
-#include "LightingSystem.h"
-
-#include "CubeMapPipeline.h"
+#include "CommandSystem.h"
 #include "CubeMapDescriptorManager.h"
+#include "CubeMapPipeline.h"
+#include "DepthPrepassPipeline.h"
+#include "DescriptorManager.h"
+#include "Image.h"
+#include "Instance.h"
+#include "LightingDescriptorManager.h"
+#include "LightingPipeline.h"
+#include "LightingSystem.h"
+#include "LogicalDevice.h"
+#include "Model.h"
+#include "PhysicalDevice.h"
+#include "Pipeline.h"
+#include "SwapChain.h"
+#include "SyncObjects.h"
+#include "Texture.h"
+#include "ToneMappingDescriptorManager.h"
+#include "ToneMappingPipeline.h"
+#include "VulkanAllocator.h"
+#include "Window.h"
 
-class Renderer
+class Renderer final
 {
 public:
-    Renderer(Window& window,
+    Renderer(
+        Window& window,
         Instance& instance,
         PhysicalDevice& physicalDevice,
         LogicalDevice& logicalDevice,
         VkSurfaceKHR surface);
 
     void drawFrame();
-    void cleanup();
     void recreateSwapChain();
+    void cleanup();
 
-    float CalculateExposure(float aperture, float shutterSpeed, float iso);
+private:
+    static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+
+private:
+    void initializeRenderer();
+    void createSwapChainResources();
+    void recreateSwapChainResources();
+    void cleanupSwapChainResources();
+
+    void createPipelines();
+    void recreatePipelines();
+
+    void loadScene();
+    void collectTextureReferences();
+
+    void createUniformBuffers();
+    void createLightingResources();
+
+    void createIBLResources();
+    void createIBLPipelines();
+    void createIBLDescriptors();
+    void bakeIBL();
+
+    void createDescriptors();
+    void recreateDescriptors();
+
+    void createSyncObjects();
+
+private:
+    void recordCommandBuffer(
+        VkCommandBuffer commandBuffer,
+        uint32_t imageIndex);
+
+    void recordDepthPrepass(VkCommandBuffer commandBuffer);
+    void recordGeometryPass(VkCommandBuffer commandBuffer);
+    void recordLightingPass(VkCommandBuffer commandBuffer);
+    void recordToneMappingPass(VkCommandBuffer commandBuffer,uint32_t imageIndex);
+
+    void renderEquirectangularToCubeMap();
+    void renderIrradianceMap();
+
+    void renderToCubeMap(Image& targetCubeMap, CubeMapPipeline& pipeline, CubeMapDescriptorManager& descriptorManager, uint32_t resolution);
+
 private:
     void createDepthResources();
     void createGBufferResources();
 
-    void createUniformBuffers();
+    void transitionImage(VkCommandBuffer commandBuffer,VkImage image, VkImageAspectFlags aspectMask,VkImageLayout oldLayout, VkImageLayout newLayout);
 
-    void createIBLResources();
+    void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout,VkImageLayout newLayout);
 
-    void renderEquirectangularToCubeMap();
-    void renderIrradianceMap();
-    void renderToCubeMap(Image& targetCubeMap, CubeMapPipeline& pipeline, CubeMapDescriptorManager& descriptorManager, uint32_t resolution);
+    void transitionGBuffer(VkCommandBuffer commandBuffer, VkImageLayout oldLayout, VkImageLayout newLayout);
 
-
-    VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
-        VkImageTiling tiling,
-        VkFormatFeatureFlags features);
-
-    VkFormat findDepthFormat();
-
-    void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
-    void updateUniformBuffer(uint32_t currentImage);
-
-    void cleanupSwapChain();
-
-    void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout);
-    void transitionImage(VkCommandBuffer commandBuffer,VkImage image,VkImageAspectFlags aspectMask,VkImageLayout oldLayout,VkImageLayout newLayout);
 private:
+    void updateProjection();
+    void updateUniformBuffer(uint32_t currentFrame);
 
-    // References to external objects
+    float calculateExposure(float aperture, float shutterSpeed, float iso) const;
+
+    VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features) const;
+
+    VkFormat findDepthFormat() const;
+
+private:
     Window& m_Window;
     Instance& m_Instance;
     PhysicalDevice& m_PhysicalDevice;
     LogicalDevice& m_LogicalDevice;
-    VkSurfaceKHR m_Surface;
+    VkSurfaceKHR m_Surface = VK_NULL_HANDLE;
 
-    // Swapchain
+private:
     SwapChain m_SwapChain;
-
-    // Render pipeline
-    DepthPrepassPipeline m_DepthPrepassPipeline;
-    Pipeline m_Pipeline;
-
-    // Command system
     CommandSystem m_CommandSystem;
+    VulkanAllocator m_Allocator;
 
-    std::unique_ptr<Texture> m_EnvironmentHDR;
-    std::unique_ptr<Image> m_EnvironmentCubeMap;
-
-    CubeMapPipeline m_CubeMapPipeline;
-    CubeMapDescriptorManager m_CubeMapDescriptorManager;
-
-    // irradiance
-    std::unique_ptr<Image> m_IrradianceMap;
-    CubeMapPipeline m_IrradiancePipeline;
-    CubeMapDescriptorManager m_IrradianceDescriptorManager;
-
-    // Sync
-    SyncObjects m_SyncObjects;
-
-    // idk what to call this
-    size_t m_CurrentFrame = 0;
-    const int MAX_FRAMES_IN_FLIGHT = 2;
-
-    // Allocators
-	VulkanAllocator m_Allocator;
-
-    // models
-    std::vector<Model> m_Models;
-    
-    // buffers
-    std::vector<Buffer> m_UniformBuffers;
-
-    LightingSystem m_LightingSystem;
-
-    // Descriptors
-    DescriptorManager m_DescriptorManager;
-
-    // Texture
-	std::vector<Texture*> m_TextureRefs;
-    std::unique_ptr<Texture> m_Texture;
-
-    // lighting 
+private:
+    Pipeline m_GeometryPipeline;
+    DepthPrepassPipeline m_DepthPrepassPipeline;
     LightingPipeline m_LightingPipeline;
-    LightingDescriptorManager m_LightingDescriptorManager;
-
-    // tone mapping 
     ToneMappingPipeline m_ToneMappingPipeline;
+
+    CubeMapPipeline m_EnvironmentCubeMapPipeline;
+    CubeMapPipeline m_IrradiancePipeline;
+
+private:
+    DescriptorManager m_GeometryDescriptorManager;
+    LightingDescriptorManager m_LightingDescriptorManager;
     ToneMappingDescriptorManager m_ToneMappingDescriptorManager;
 
-    // Depth
+    CubeMapDescriptorManager m_EnvironmentCubeMapDescriptorManager;
+    CubeMapDescriptorManager m_IrradianceDescriptorManager;
+
+private:
     std::unique_ptr<Image> m_DepthImage;
 
-    // materials
     std::unique_ptr<Image> m_GBufferAlbedo;
     std::unique_ptr<Image> m_GBufferNormal;
     std::unique_ptr<Image> m_GBufferMaterial;
     std::unique_ptr<Image> m_GBufferPosition;
+
     std::unique_ptr<Image> m_HDRColor;
 
-    // cam
-    //TODO: move camera values into camera class
+private:
+    std::unique_ptr<Texture> m_EnvironmentHDR;
+    std::unique_ptr<Image> m_EnvironmentCubeMap;
+    std::unique_ptr<Image> m_IrradianceMap;
+
+private:
+    std::vector<Model> m_Models;
+    std::vector<Texture*> m_TextureRefs;
+
+    std::vector<Buffer> m_UniformBuffers;
+
+    LightingSystem m_LightingSystem;
+    SyncObjects m_SyncObjects;
+
+private:
     Camera m_Camera;
-   
-    void updateProjection();
+
+    uint32_t m_CurrentFrame = 0;
     float m_LastFrameTime = 0.0f;
 };
