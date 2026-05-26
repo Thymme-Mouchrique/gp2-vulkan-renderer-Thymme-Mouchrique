@@ -11,6 +11,9 @@
 #include "Mesh.h"
 #include "PhysicalDevice.h"
 #include "Texture.h"
+
+#include "glm/glm.hpp"
+
 namespace tinygltf
 {
     class Model;
@@ -36,11 +39,17 @@ public:
 
     void draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout) const;
 
+    void drawShadow(VkCommandBuffer commandBuffer) const;
+
     const std::vector<Texture*>& textureRefs() const
     {
         return m_TextureRefs;
     }
+    const glm::vec3& minBounds() const { return m_MinBounds; }
+    const glm::vec3& maxBounds() const { return m_MaxBounds; }
 
+    const glm::mat4& modelMatrix() const { return m_ModelMatrix; };
+    void setModelMatrix(const glm::mat4& m) { m_ModelMatrix = m; };
 private:
     struct Primitive
     {
@@ -78,9 +87,16 @@ private:
         int materialIndex) const;
 
     int getNormalTextureIndex( const tinygltf::Model& gltfModel, int materialIndex) const;
+
+
 private:
     std::vector<Primitive> m_Primitives;
 
     std::vector<std::unique_ptr<Texture>> m_Textures;
     std::vector<Texture*> m_TextureRefs;
+
+    glm::vec3 m_MinBounds{ std::numeric_limits<float>::max() };
+    glm::vec3 m_MaxBounds{ std::numeric_limits<float>::lowest() };
+
+    glm::mat4 m_ModelMatrix{ 1.0f };
 };

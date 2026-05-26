@@ -1,7 +1,10 @@
 #version 450
 
+layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec2 inUV;
+
 layout(location = 0) out vec2 fragUV;
+layout(location = 1) out vec3 fragWorldPos;
 
 layout(binding = 0) uniform UniformBufferObject
 {
@@ -25,8 +28,6 @@ layout(push_constant) uniform PushConstantData
     int hasNormalTexture;
 } push;
 
-layout(location = 0) in vec3 inPosition;
-
 void main()
 {
     vec3 scaledPosition = inPosition * push.scale;
@@ -35,4 +36,5 @@ void main()
     gl_Position = ubo.proj * ubo.view * worldPosition;
 
     fragUV = inUV;
+    fragWorldPos = worldPosition.xyz;
 }

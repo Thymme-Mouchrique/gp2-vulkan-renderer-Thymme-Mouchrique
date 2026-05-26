@@ -10,6 +10,7 @@
 #include <GLFW/glfw3.h>
 
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include "RendererTypes.h"
 
@@ -47,6 +48,8 @@ Renderer::Renderer(
 void Renderer::initializeRenderer()
 {
     createSwapChainResources();
+    createShadowResources();
+    createShadowSampler();
 
     createPipelines();
 
@@ -56,6 +59,7 @@ void Renderer::initializeRenderer()
     updateProjection();
 
     createUniformBuffers();
+    createShadowUniformBuffers();
 
     createLightingResources();
 
@@ -161,6 +165,9 @@ void Renderer::drawFrame()
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
 
     m_LightingSystem.update(static_cast<uint32_t>(m_CurrentFrame), m_Camera);
+
+    updateLightMatrix();
+    updateShadowUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
 
     recordCommandBuffer(commandBuffer, imageIndex);
 
@@ -386,7 +393,18 @@ void Renderer::createPipelines()
         m_SwapChain,
         m_GeometryPipeline.descriptorSetLayout(),
         std::string(SHADER_DIR) + "/depth_prepass.vert.spv",
-        std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        false,
+        sizeof(PushConstantData));
+
+    m_ShadowPipeline = DepthPrepassPipeline(
+        m_LogicalDevice,
+        m_SwapChain,
+        m_GeometryPipeline.descriptorSetLayout(),
+        std::string(SHADER_DIR) + "/shadow.vert.spv",
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        true,
+        sizeof(ShadowPushConstants));
 
     m_LightingPipeline = LightingPipeline(
         m_LogicalDevice,
@@ -412,6 +430,12 @@ void Renderer::recreatePipelines()
         m_SwapChain,
         std::string(SHADER_DIR) + "/depth_prepass.vert.spv",
         std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
+
+    m_ShadowPipeline.recreate(
+        m_SwapChain,
+        std::string(SHADER_DIR) + "/shadow.vert.spv",
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        true);
 
     m_LightingPipeline.recreate(
         m_SwapChain,
@@ -617,6 +641,9 @@ void Renderer::createDescriptors()
         *m_GBufferPosition,
         *m_EnvironmentCubeMap,
         *m_IrradianceMap,
+        *m_ShadowMap,
+        m_ShadowSampler,
+        m_ShadowMatrixBuffers,
         m_LightingSystem.lightBuffers(),
         m_LightingSystem.cameraBuffers(),
         MAX_FRAMES_IN_FLIGHT);
@@ -788,6 +815,304 @@ void Renderer::createGBufferResources()
 
     m_CommandSystem.endSingleTime(commandBuffer);
 }
+
+void Renderer::createShadowResources()
+{
+    const VkFormat shadowFormat = VK_FORMAT_D32_SFLOAT;
+
+    m_ShadowMap = std::make_unique<Image>(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        SHADOW_MAP_SIZE,
+        SHADOW_MAP_SIZE,
+        shadowFormat,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        VK_IMAGE_ASPECT_DEPTH_BIT,
+        1);
+
+    VkCommandBuffer commandBuffer = m_CommandSystem.beginSingleTime();
+
+    m_ShadowMap->transitionLayout(
+        commandBuffer,
+        shadowFormat,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        1);
+
+    m_CommandSystem.endSingleTime(commandBuffer);
+}
+void Renderer::createShadowSampler()
+{
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+
+    samplerInfo.magFilter = VK_FILTER_LINEAR;
+    samplerInfo.minFilter = VK_FILTER_LINEAR;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+
+    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+
+    samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
+
+    samplerInfo.anisotropyEnable = VK_FALSE;
+    samplerInfo.maxAnisotropy = 1.0f;
+
+    samplerInfo.compareEnable = VK_TRUE;
+    samplerInfo.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = 0.0f;
+
+    if (vkCreateSampler(
+        m_LogicalDevice.handle(),
+        &samplerInfo,
+        nullptr,
+        &m_ShadowSampler) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create shadow sampler");
+    }
+}
+void Renderer::createShadowUniformBuffers()
+{
+    const VkDeviceSize bufferSize = sizeof(glm::mat4);
+
+    m_ShadowMatrixBuffers.clear();
+    m_ShadowMatrixBuffers.reserve(MAX_FRAMES_IN_FLIGHT);
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
+    {
+        Buffer buffer(
+            m_Allocator,
+            bufferSize,
+            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+            VMA_MEMORY_USAGE_AUTO,
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+            VMA_ALLOCATION_CREATE_MAPPED_BIT);
+
+        buffer.map();
+
+        m_ShadowMatrixBuffers.push_back(std::move(buffer));
+    }
+}
+void Renderer::updateLightMatrix()
+{
+    if (m_Models.empty())
+    {
+        m_LightViewProj = glm::mat4(1.0f);
+        return;
+    }
+
+    glm::vec3 sceneMin(std::numeric_limits<float>::max());
+    glm::vec3 sceneMax(std::numeric_limits<float>::lowest());
+
+    for (const Model& model : m_Models)
+    {
+        sceneMin = glm::min(sceneMin, model.minBounds());
+        sceneMax = glm::max(sceneMax, model.maxBounds());
+    }
+
+    glm::vec3 sceneCenter = (sceneMin + sceneMax) * 0.5f;
+
+    glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.2f, -1.0f, -0.1f));
+
+    float sceneRadius =glm::length(sceneMax - sceneCenter);
+
+
+    glm::vec3 lightPosition = sceneCenter - lightDirection * sceneRadius;
+
+    glm::vec3 up(0.0f, 1.0f, 0.0f);
+
+    if (std::abs(glm::dot(up, lightDirection)) > 0.95f)
+    {
+        up = glm::vec3(0.0f, 0.0f, 1.0f);
+    }
+
+    glm::mat4 lightView = glm::lookAt(lightPosition, sceneCenter, up);
+
+    glm::vec3 minLS(std::numeric_limits<float>::max());
+    glm::vec3 maxLS(std::numeric_limits<float>::lowest());
+
+    for (int x = 0; x < 2; ++x)
+    {
+        for (int y = 0; y < 2; ++y)
+        {
+            for (int z = 0; z < 2; ++z)
+            {
+                glm::vec3 corner(
+                    x ? sceneMax.x : sceneMin.x,
+                    y ? sceneMax.y : sceneMin.y,
+                    z ? sceneMax.z : sceneMin.z);
+
+                glm::vec4 tr =
+                    lightView * glm::vec4(corner, 1.0f);
+
+                minLS = glm::min(minLS, glm::vec3(tr));
+                maxLS = glm::max(maxLS, glm::vec3(tr));
+            }
+        }
+    }
+    
+    constexpr float padding = 80.0f;
+
+    const float nearPlane = std::max(0.1f, -maxLS.z - padding);
+    const float farPlane = -minLS.z + padding;
+
+    glm::mat4 lightProjection =
+        glm::orthoRH_ZO(
+            minLS.x - padding,
+            maxLS.x + padding,
+            minLS.y - padding,
+            maxLS.y + padding,
+            nearPlane,
+            farPlane);
+
+    m_LightViewProj = lightProjection * lightView;
+}
+
+void Renderer::updateShadowUniformBuffer(uint32_t currentFrame)
+{
+    m_ShadowMatrixBuffers[currentFrame].write(
+        &m_LightViewProj,
+        sizeof(glm::mat4));
+}
+
+void Renderer::transitionShadowMap(
+    VkCommandBuffer commandBuffer,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout)
+{
+    VkImageMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = m_ShadowMap->handle();
+
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    if (oldLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL)
+    {
+        barrier.srcStageMask =
+            VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+            VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        barrier.srcAccessMask =
+            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL &&
+        newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+    {
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+
+        barrier.dstStageMask =
+            VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+            VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        barrier.dstAccessMask =
+            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    }
+    else
+    {
+        throw std::runtime_error("unsupported shadow map transition");
+    }
+
+    VkDependencyInfo dependencyInfo{};
+    dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependencyInfo.imageMemoryBarrierCount = 1;
+    dependencyInfo.pImageMemoryBarriers = &barrier;
+
+    vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+}
+
+void Renderer::recordShadowPass(VkCommandBuffer commandBuffer)
+{
+    VkClearValue clearDepth{};
+    clearDepth.depthStencil = { 1.0f, 0 };
+
+    VkRenderingAttachmentInfo depthAttachment{};
+    depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depthAttachment.imageView = m_ShadowMap->view();
+    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    depthAttachment.clearValue = clearDepth;
+
+    VkRenderingInfo renderingInfo{};
+    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    renderingInfo.renderArea.offset = { 0, 0 };
+    renderingInfo.renderArea.extent =
+    {
+        SHADOW_MAP_SIZE,
+        SHADOW_MAP_SIZE
+    };
+    renderingInfo.layerCount = 1;
+    renderingInfo.colorAttachmentCount = 0;
+    renderingInfo.pColorAttachments = nullptr;
+    renderingInfo.pDepthAttachment = &depthAttachment;
+
+    vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+    VkViewport viewport{};
+    viewport.x = 0.0f;
+    viewport.y = 0.0f;
+    viewport.width = static_cast<float>(SHADOW_MAP_SIZE);
+    viewport.height = static_cast<float>(SHADOW_MAP_SIZE);
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+
+    VkRect2D scissor{};
+    scissor.offset = { 0, 0 };
+    scissor.extent = { SHADOW_MAP_SIZE, SHADOW_MAP_SIZE };
+
+    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+    vkCmdBindPipeline(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_ShadowPipeline.handle());
+
+    VkDescriptorSet descriptorSet = m_GeometryDescriptorManager.set(m_CurrentFrame);
+
+    vkCmdBindDescriptorSets(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_ShadowPipeline.layout(),
+        0,
+        1,
+        &descriptorSet,
+        0,
+        nullptr);
+
+    for (const Model& model : m_Models)
+    {
+        ShadowPushConstants pc{};
+        pc.lightViewProj = m_LightViewProj;
+        pc.model = model.modelMatrix();
+
+        vkCmdPushConstants(commandBuffer, m_ShadowPipeline.layout(), VK_SHADER_STAGE_VERTEX_BIT, 0,sizeof(pc), &pc);
+
+        model.drawShadow(commandBuffer);
+    }
+
+    vkCmdEndRendering(commandBuffer);
+}
+
 void Renderer::transitionImage(
     VkCommandBuffer commandBuffer,
     VkImage image,
@@ -905,11 +1230,9 @@ void Renderer::renderToCubeMap(
             targetCubeMap.createLayerView(face);
 
         VkRenderingAttachmentInfo colorAttachment{};
-        colorAttachment.sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
         colorAttachment.imageView = faceView;
-        colorAttachment.imageLayout =
-            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         colorAttachment.clearValue.color =
@@ -918,8 +1241,7 @@ void Renderer::renderToCubeMap(
         };
 
         VkRenderingInfo renderingInfo{};
-        renderingInfo.sType =
-            VK_STRUCTURE_TYPE_RENDERING_INFO;
+        renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
         renderingInfo.renderArea.offset = { 0, 0 };
         renderingInfo.renderArea.extent =
         {
@@ -1021,6 +1343,13 @@ void Renderer::recordCommandBuffer(
 
     recordDepthPrepass(commandBuffer);
 
+    recordShadowPass(commandBuffer);
+
+    transitionShadowMap(
+        commandBuffer,
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
+
     recordGeometryPass(commandBuffer);
 
     transitionGBuffer(
@@ -1050,6 +1379,11 @@ void Renderer::recordCommandBuffer(
         commandBuffer,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    transitionShadowMap(
+        commandBuffer,
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 
     if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
     {

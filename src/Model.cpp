@@ -16,25 +16,11 @@
 #define TINYGLTF_NO_IMAGE_WRITE
 #include <tiny_gltf.h>
 
+#include "RendererTypes.h"
+
 namespace
 {
-    struct PushConstantData
-    {
-        float scale = 1.0f;
 
-        int albedoTextureIndex = 0;
-        int metallicRoughnessTextureIndex = 0;
-        int normalTextureIndex = 0;
-
-        float metallicFactor = 0.0f;
-        float roughnessFactor = 1.0f;
-
-        int hasMetallicRoughnessTexture = 0;
-        int hasNormalTexture = 0;
-
-        int alphaMasked = 0;
-        float alphaCutoff = 0.5f;
-    };
 
     VkFormat getTextureFormatForGltfTexture(
         const tinygltf::Model& gltfModel,
@@ -348,6 +334,11 @@ void Model::loadFromGltf(
                 glm::vec4 transformedPosition =
                     nodeTransform * glm::vec4(position[0], position[1], position[2], 1.0f);
 
+                glm::vec3 worldPos{ transformedPosition.x, transformedPosition.y, transformedPosition.z };
+
+                m_MinBounds = glm::min(m_MinBounds, worldPos);
+                m_MaxBounds = glm::max(m_MaxBounds, worldPos);
+
                 v.pos[0] = transformedPosition.x;
                 v.pos[1] = transformedPosition.y;
                 v.pos[2] = transformedPosition.z;
@@ -657,6 +648,15 @@ void Model::draw(
             sizeof(PushConstantData),
             &push);
 
+        primitive.mesh.bind(commandBuffer);
+        primitive.mesh.draw(commandBuffer);
+    }
+}
+
+void Model::drawShadow(VkCommandBuffer commandBuffer) const
+{
+    for (const Primitive& primitive : m_Primitives)
+    {
         primitive.mesh.bind(commandBuffer);
         primitive.mesh.draw(commandBuffer);
     }

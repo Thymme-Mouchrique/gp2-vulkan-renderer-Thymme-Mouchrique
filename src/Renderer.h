@@ -2,6 +2,8 @@
 
 #include <vulkan/vulkan.h>
 
+#include "glm/glm.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -45,7 +47,7 @@ public:
 
 private:
     static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
-
+    static constexpr uint32_t SHADOW_MAP_SIZE = 4096;
 private:
     void initializeRenderer();
     void createSwapChainResources();
@@ -79,6 +81,7 @@ private:
     void recordDepthPrepass(VkCommandBuffer commandBuffer);
     void recordGeometryPass(VkCommandBuffer commandBuffer);
     void recordLightingPass(VkCommandBuffer commandBuffer);
+    void recordShadowPass(VkCommandBuffer commandBuffer);
     void recordToneMappingPass(VkCommandBuffer commandBuffer,uint32_t imageIndex);
 
     void renderEquirectangularToCubeMap();
@@ -90,15 +93,23 @@ private:
     void createDepthResources();
     void createGBufferResources();
 
+    void createShadowResources();
+    void createShadowSampler();
+    void createShadowUniformBuffers();
+
     void transitionImage(VkCommandBuffer commandBuffer,VkImage image, VkImageAspectFlags aspectMask,VkImageLayout oldLayout, VkImageLayout newLayout);
 
     void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout,VkImageLayout newLayout);
 
     void transitionGBuffer(VkCommandBuffer commandBuffer, VkImageLayout oldLayout, VkImageLayout newLayout);
 
+    void transitionShadowMap(VkCommandBuffer commandBuffer, VkImageLayout oldLayout, VkImageLayout newLayout);
 private:
     void updateProjection();
     void updateUniformBuffer(uint32_t currentFrame);
+
+    void updateLightMatrix();
+    void updateShadowUniformBuffer(uint32_t currentFrame);
 
     float calculateExposure(float aperture, float shutterSpeed, float iso) const;
 
@@ -121,6 +132,7 @@ private:
 private:
     Pipeline m_GeometryPipeline;
     DepthPrepassPipeline m_DepthPrepassPipeline;
+    DepthPrepassPipeline m_ShadowPipeline;
     LightingPipeline m_LightingPipeline;
     ToneMappingPipeline m_ToneMappingPipeline;
 
@@ -137,6 +149,9 @@ private:
 
 private:
     std::unique_ptr<Image> m_DepthImage;
+    
+    std::unique_ptr<Image> m_ShadowMap;
+    VkSampler m_ShadowSampler = VK_NULL_HANDLE;
 
     std::unique_ptr<Image> m_GBufferAlbedo;
     std::unique_ptr<Image> m_GBufferNormal;
@@ -155,13 +170,14 @@ private:
     std::vector<Texture*> m_TextureRefs;
 
     std::vector<Buffer> m_UniformBuffers;
+    std::vector<Buffer> m_ShadowMatrixBuffers;
 
     LightingSystem m_LightingSystem;
     SyncObjects m_SyncObjects;
 
 private:
     Camera m_Camera;
-
+    glm::mat4 m_LightViewProj{ 1.0f };
     uint32_t m_CurrentFrame = 0;
     float m_LastFrameTime = 0.0f;
 };

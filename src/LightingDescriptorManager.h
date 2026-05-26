@@ -22,6 +22,9 @@ public:
         Image& positionImage,
         Image& environmentCubeMap,
         Image& irradianceMap,
+        Image& shadowMap,
+        VkSampler shadowSampler,
+        const std::vector<Buffer>& shadowMatrixBuffers,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
@@ -47,6 +50,9 @@ public:
         Image& positionImage,
         Image& environmentCubeMap,
         Image& irradianceMap,
+        Image& shadowMap,
+        VkSampler shadowSampler,
+        const std::vector<Buffer>& shadowMatrixBuffers,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);
@@ -65,6 +71,9 @@ private:
         Image& positionImage,
         Image& environmentCubeMap,
         Image& irradianceMap,
+        Image& shadowMap,
+        VkSampler shadowSampler,
+        const std::vector<Buffer>& shadowMatrixBuffers,
         const std::vector<Buffer>& lightBuffers,
         const std::vector<Buffer>& lightingCameraBuffers,
         uint32_t maxFramesInFlight);

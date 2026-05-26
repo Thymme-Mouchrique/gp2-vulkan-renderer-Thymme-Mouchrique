@@ -166,6 +166,8 @@ set(CUBEMAP_VERT_SHADER "${SHADER_SOURCE_DIR}/cubemap.vert")
 set(EQUIRECT_TO_CUBEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/equirect_to_cubemap.frag")
 set(IRRADIANCE_CONVOLUTION_FRAG_SHADER "${SHADER_SOURCE_DIR}/irradiance_convolution.frag")
 
+set(SHADOW_VERT_SHADER "${SHADER_SOURCE_DIR}/shadow.vert")
+
 set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
 set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
 
@@ -179,6 +181,8 @@ set(TONEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/tonemap.frag.spv")
 set(CUBEMAP_VERT_SPV "${COMPILED_SHADER_DIR}/cubemap.vert.spv")
 set(EQUIRECT_TO_CUBEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/equirect_to_cubemap.frag.spv")
 set(IRRADIANCE_CONVOLUTION_FRAG_SPV "${COMPILED_SHADER_DIR}/irradiance_convolution.frag.spv")
+
+set(SHADOW_VERT_SPV "${COMPILED_SHADER_DIR}/shadow.vert.spv")
 
 function(compile_shader INPUT OUTPUT COMMENT_TEXT)
     add_custom_command(
@@ -249,6 +253,12 @@ compile_shader(
     "Compiling irradiance convolution fragment shader"
 )
 
+compile_shader(
+    "${SHADOW_VERT_SHADER}"
+    "${SHADOW_VERT_SPV}"
+    "Compiling shadow vertex shader"
+)
+
 add_custom_target(compile_shaders ALL
     DEPENDS
         "${GEOMETRY_VERT_SPV}"
@@ -261,6 +271,7 @@ add_custom_target(compile_shaders ALL
         "${CUBEMAP_VERT_SPV}"
         "${EQUIRECT_TO_CUBEMAP_FRAG_SPV}"
         "${IRRADIANCE_CONVOLUTION_FRAG_SPV}"
+        "${SHADOW_VERT_SPV}"
 )
 
 add_dependencies(${PROJECT_NAME} compile_shaders)
@@ -308,4 +319,8 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${IRRADIANCE_CONVOLUTION_FRAG_SPV}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/irradiance_convolution.frag.spv"
+
+         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${SHADOW_VERT_SPV}"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
 )

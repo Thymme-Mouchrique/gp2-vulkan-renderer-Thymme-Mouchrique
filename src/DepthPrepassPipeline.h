@@ -6,6 +6,7 @@
 
 #include "LogicalDevice.h"
 #include "SwapChain.h"
+#include "RendererTypes.h"
 
 class DepthPrepassPipeline
 {
@@ -17,7 +18,9 @@ public:
         SwapChain& swapChain,
         VkDescriptorSetLayout descriptorSetLayout,
         const std::string& vertexShaderPath,
-        const std::string& fragmentShaderPath);
+        const std::string& fragmentShaderPath,
+        bool enableDepthBias = false,
+        uint32_t pushConstantSize = sizeof(PushConstantData));
 
     ~DepthPrepassPipeline();
 
@@ -33,7 +36,8 @@ public:
     void recreate(
         SwapChain& swapChain,
         const std::string& vertexShaderPath,
-        const std::string& fragmentShaderPath);
+        const std::string& fragmentShaderPath,
+        bool enableDepthBias = false);
 
 private:
     void cleanup();
@@ -52,4 +56,7 @@ private:
 
     VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
     VkPipeline m_GraphicsPipeline = VK_NULL_HANDLE;
+
+    uint32_t m_PushConstantSize = 0;
+    bool m_EnableDepthBias = false;
 };

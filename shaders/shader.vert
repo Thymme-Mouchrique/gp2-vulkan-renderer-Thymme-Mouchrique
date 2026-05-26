@@ -61,6 +61,5 @@ void main()
     fragNormalTextureIndex = push.normalTextureIndex;
     fragHasNormalTexture = push.hasNormalTexture;
 
-    gl_Position =
-        ubo.proj * ubo.view * worldPosition;
+    gl_Position = ubo.proj * ubo.view * worldPosition;
 }

@@ -1,3 +1,5 @@
+#pragma once
+
 #include "glm/glm.hpp"
 
 struct UniformBufferObject
@@ -28,4 +30,10 @@ struct PushConstantData
 
     int alphaMasked = 0;
     float alphaCutoff = 0.5f;
+};
+
+struct ShadowPushConstants
+{
+    glm::mat4 lightViewProj;
+    glm::mat4 model;
 };

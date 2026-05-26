@@ -5,37 +5,23 @@
 #include <stdexcept>
 #include <utility>
 
+#include "RendererTypes.h"
+
 #include "Vertex.h"
 
-namespace
-{
-    struct PushConstantData
-    {
-        float scale = 1.0f;
-
-        int albedoTextureIndex = 0;
-        int metallicRoughnessTextureIndex = 0;
-        int normalTextureIndex = 0;
-
-        float metallicFactor = 1.0f;
-        float roughnessFactor = 1.0f;
-
-        int hasMetallicRoughnessTexture = 0;
-        int hasNormalTexture = 0;
-
-        int alphaMasked = 0;
-        float alphaCutoff = 0.5f;
-    };
-}
 
 DepthPrepassPipeline::DepthPrepassPipeline(
     LogicalDevice& logicalDevice,
     SwapChain& swapChain,
     VkDescriptorSetLayout descriptorSetLayout,
     const std::string& vertexShaderPath,
-    const std::string& fragmentShaderPath)
+    const std::string& fragmentShaderPath,
+    bool enableDepthBias,
+    uint32_t pushConstantSize)
     : m_LogicalDevice(&logicalDevice),
-    m_DescriptorSetLayout(descriptorSetLayout)
+    m_DescriptorSetLayout(descriptorSetLayout),
+    m_EnableDepthBias(enableDepthBias),
+    m_PushConstantSize(pushConstantSize)
 {
     createGraphicsPipeline(swapChain, vertexShaderPath, fragmentShaderPath);
 }
@@ -62,11 +48,15 @@ DepthPrepassPipeline& DepthPrepassPipeline::operator=(
         m_DescriptorSetLayout = other.m_DescriptorSetLayout;
         m_PipelineLayout = other.m_PipelineLayout;
         m_GraphicsPipeline = other.m_GraphicsPipeline;
+		m_EnableDepthBias = other.m_EnableDepthBias;
+        m_PushConstantSize = other.m_PushConstantSize;
 
         other.m_LogicalDevice = nullptr;
         other.m_DescriptorSetLayout = VK_NULL_HANDLE;
         other.m_PipelineLayout = VK_NULL_HANDLE;
         other.m_GraphicsPipeline = VK_NULL_HANDLE;
+        other.m_EnableDepthBias = false;
+        other.m_PushConstantSize = 0;
     }
 
     return *this;
@@ -103,32 +93,24 @@ void DepthPrepassPipeline::cleanup()
 void DepthPrepassPipeline::recreate(
     SwapChain& swapChain,
     const std::string& vertexShaderPath,
-    const std::string& fragmentShaderPath)
+    const std::string& fragmentShaderPath,
+    bool enableDepthBias)
 {
+    m_EnableDepthBias = enableDepthBias;
+
     if (m_GraphicsPipeline != VK_NULL_HANDLE)
     {
-        vkDestroyPipeline(
-            m_LogicalDevice->handle(),
-            m_GraphicsPipeline,
-            nullptr);
-
+        vkDestroyPipeline(m_LogicalDevice->handle(), m_GraphicsPipeline, nullptr);
         m_GraphicsPipeline = VK_NULL_HANDLE;
     }
 
     if (m_PipelineLayout != VK_NULL_HANDLE)
     {
-        vkDestroyPipelineLayout(
-            m_LogicalDevice->handle(),
-            m_PipelineLayout,
-            nullptr);
-
+        vkDestroyPipelineLayout(m_LogicalDevice->handle(), m_PipelineLayout, nullptr);
         m_PipelineLayout = VK_NULL_HANDLE;
     }
 
-    createGraphicsPipeline(
-        swapChain,
-        vertexShaderPath,
-        fragmentShaderPath);
+    createGraphicsPipeline(swapChain, vertexShaderPath, fragmentShaderPath);
 }
 
 void DepthPrepassPipeline::createGraphicsPipeline(
@@ -191,36 +173,34 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     inputAssembly.primitiveRestartEnable = VK_FALSE;
 
-    VkViewport viewport{};
-    viewport.x = 0.0f;
-    viewport.y = 0.0f;
-    viewport.width = static_cast<float>(swapChain.extent().width);
-    viewport.height = static_cast<float>(swapChain.extent().height);
-    viewport.minDepth = 0.0f;
-    viewport.maxDepth = 1.0f;
-
-    VkRect2D scissor{};
-    scissor.offset = { 0, 0 };
-    scissor.extent = swapChain.extent();
-
     VkPipelineViewportStateCreateInfo viewportState{};
-    viewportState.sType =
-        VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
     viewportState.viewportCount = 1;
-    viewportState.pViewports = &viewport;
     viewportState.scissorCount = 1;
-    viewportState.pScissors = &scissor;
+
+    VkDynamicState dynamicStates[] =
+    {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = 2;
+    dynamicState.pDynamicStates = dynamicStates;
 
     VkPipelineRasterizationStateCreateInfo rasterizer{};
-    rasterizer.sType =
-        VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rasterizer.depthClampEnable = VK_FALSE;
     rasterizer.rasterizerDiscardEnable = VK_FALSE;
     rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
     rasterizer.lineWidth = 1.0f;
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
     rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rasterizer.depthBiasEnable = VK_FALSE;
+    rasterizer.depthBiasEnable = VK_TRUE;
+    rasterizer.depthBiasConstantFactor = 1.25f;
+    rasterizer.depthBiasSlopeFactor = 1.75f;
+    rasterizer.depthBiasClamp = 0.0f;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
     multisampling.sType =
@@ -240,7 +220,7 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     VkPushConstantRange pushConstantRange{};
     pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     pushConstantRange.offset = 0;
-    pushConstantRange.size = sizeof(PushConstantData);
+    pushConstantRange.size = m_PushConstantSize;
 
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
     pipelineLayoutInfo.sType =
@@ -280,8 +260,7 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     colorBlending.pAttachments = nullptr;
 
     VkGraphicsPipelineCreateInfo pipelineInfo{};
-    pipelineInfo.sType =
-        VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     pipelineInfo.pNext = &renderingInfo;
     pipelineInfo.stageCount = 2;
     pipelineInfo.pStages = shaderStages;
@@ -297,6 +276,7 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     pipelineInfo.subpass = 0;
     pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
     pipelineInfo.basePipelineIndex = -1;
+    pipelineInfo.pDynamicState = &dynamicState;
 
     if (vkCreateGraphicsPipelines(
         m_LogicalDevice->handle(),
