@@ -1,6 +1,6 @@
 #version 450
 
-layout(binding = 1) uniform sampler2D textures[];
+layout(binding = 1) uniform sampler2D textures[128];
 
 layout(push_constant) uniform PushConstantData
 {
