@@ -55,6 +55,8 @@ private:
 
     void renderEquirectangularToCubeMap();
     void renderIrradianceMap();
+    void renderToCubeMap(Image& targetCubeMap, CubeMapPipeline& pipeline, CubeMapDescriptorManager& descriptorManager, uint32_t resolution);
+
 
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
         VkImageTiling tiling,
@@ -62,16 +64,15 @@ private:
 
     VkFormat findDepthFormat();
 
-    // --- Command recording ---
     void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
     void updateUniformBuffer(uint32_t currentImage);
 
-    // --- Swapchain cleanup ---
     void cleanupSwapChain();
 
     void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout);
     void transitionImage(VkCommandBuffer commandBuffer,VkImage image,VkImageAspectFlags aspectMask,VkImageLayout oldLayout,VkImageLayout newLayout);
 private:
+
     // References to external objects
     Window& m_Window;
     Instance& m_Instance;

@@ -41,14 +41,6 @@ void PhysicalDevice::pick(VkInstance instance, VkSurfaceKHR surface)
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(device, &properties);
 
-        std::cout << "Found GPU: "
-            << properties.deviceName
-            << std::endl;
-
-        std::cout << "maxPerStageDescriptorSamplers: "
-            << properties.limits.maxPerStageDescriptorSamplers
-            << std::endl;
-
         if (!isSuitable(device, surface))
         {
             continue;
@@ -65,10 +57,6 @@ void PhysicalDevice::pick(VkInstance instance, VkSurfaceKHR surface)
             m_Device = device;
             m_QueueFamilies = findQueueFamilies(device, surface);
 
-            std::cout << "Selected GPU: "
-                << properties.deviceName
-                << std::endl;
-
             return;
         }
     }
@@ -80,10 +68,6 @@ void PhysicalDevice::pick(VkInstance instance, VkSurfaceKHR surface)
 
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(m_Device, &properties);
-
-        std::cout << "Selected fallback GPU: "
-            << properties.deviceName
-            << std::endl;
 
         return;
     }
