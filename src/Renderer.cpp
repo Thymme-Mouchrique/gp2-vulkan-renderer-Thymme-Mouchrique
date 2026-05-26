@@ -920,7 +920,7 @@ void Renderer::updateLightMatrix()
 
     glm::vec3 sceneCenter = (sceneMin + sceneMax) * 0.5f;
 
-    glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.2f, -1.0f, -0.1f));
+    glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.45f, -1.0f, -0.35f));
 
     float sceneRadius =glm::length(sceneMax - sceneCenter);
 
