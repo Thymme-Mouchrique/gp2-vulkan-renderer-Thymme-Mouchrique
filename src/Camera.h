@@ -29,7 +29,7 @@ public:
     float iso() const { return m_ISO; }
 
 private:
-    glm::vec3 m_Position{ 0.0f, 0.0f, 2.0f };
+    glm::vec3 m_Position{ 0.0f, 1.0f, 0.0f };
 
     float m_Pitch = 0.0f;
     float m_Yaw = 0.0f;

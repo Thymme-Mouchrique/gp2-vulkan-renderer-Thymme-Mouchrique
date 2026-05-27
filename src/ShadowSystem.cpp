@@ -378,6 +378,8 @@ void ShadowSystem::transitionShadowMap(
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
 }
 
+
+
 Image& ShadowSystem::shadowMap()
 {
     return *m_ShadowMap;
@@ -406,4 +408,9 @@ const glm::mat4& ShadowSystem::lightViewProjection() const
 const glm::vec3& ShadowSystem::lightDirection() const
 {
     return m_LightDirection;
+}
+
+void ShadowSystem::setLightDirection(const glm::vec3& direction)
+{
+    m_LightDirection = glm::normalize(direction);
 }

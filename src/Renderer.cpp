@@ -160,6 +160,8 @@ void Renderer::drawFrame()
     float deltaTime = currentTime - m_LastFrameTime;
     m_LastFrameTime = currentTime;
 
+    handleControls(deltaTime);
+
     m_Camera.updateMouseLook(m_Window);
     m_Camera.updateMovement(m_Window, deltaTime);
 
@@ -1279,6 +1281,18 @@ void Renderer::recordLightingPass(VkCommandBuffer commandBuffer)
         0,
         nullptr);
 
+    LightingPushConstants lightingPush{};
+    lightingPush.iblFactor = m_IBLFactor;
+    lightingPush.debugMode = m_DebugMode;
+
+    vkCmdPushConstants(
+        commandBuffer,
+        m_LightingPipeline.layout(),
+        VK_SHADER_STAGE_FRAGMENT_BIT,
+        0,
+        sizeof(LightingPushConstants),
+        &lightingPush);
+
     vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
     vkCmdEndRendering(commandBuffer);
@@ -1340,7 +1354,8 @@ void Renderer::recordToneMappingPass(
         calculateExposure(
             m_Camera.aperture(),
             m_Camera.shutterSpeed(),
-            m_Camera.iso());
+            m_Camera.iso()) *
+        m_ExposureMultiplier;
 
     vkCmdPushConstants(
         commandBuffer,
@@ -1461,4 +1476,87 @@ void Renderer::transitionSwapChainImage(
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+}
+
+bool Renderer::isKeyPressedOnce(int key)
+{
+    if (key < 0 || key >= static_cast<int>(m_PreviousKeyStates.size()))
+    {
+        return false;
+    }
+
+    const bool isDown =
+        glfwGetKey(m_Window.handle(), key) == GLFW_PRESS;
+
+    const bool wasDown =
+        m_PreviousKeyStates[static_cast<size_t>(key)];
+
+    m_PreviousKeyStates[static_cast<size_t>(key)] = isDown;
+
+    return isDown && !wasDown;
+}
+
+void Renderer::handleControls(float deltaTime)
+{
+    const float exposureSpeed = 1.5f;
+    const float iblSpeed = 0.5f;
+
+    // simple sun animation for demonstr.
+    if (m_AnimateSun)
+    {
+        m_SunAnimationTime += deltaTime * 0.35f;
+
+        glm::vec3 direction = glm::normalize(glm::vec3(std::cos(m_SunAnimationTime) * 0.65f, -5.45f, std::sin(m_SunAnimationTime) * 0.65f));
+
+        m_ShadowSystem.setLightDirection(direction);
+    }
+    else
+    {
+        m_ShadowSystem.setLightDirection( glm::normalize(glm::vec3(-0.45f, -5.40f, -0.80f)));
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_KP_ADD) == GLFW_PRESS)
+    {
+        m_ExposureMultiplier += exposureSpeed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_KP_SUBTRACT) == GLFW_PRESS)
+    {
+        m_ExposureMultiplier -= exposureSpeed * deltaTime;
+    }
+
+    m_ExposureMultiplier = std::clamp(m_ExposureMultiplier, 0.05f, 10.0f);
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_I) == GLFW_PRESS)
+    {
+        m_IBLFactor += iblSpeed * deltaTime;
+    }
+
+    if (glfwGetKey(m_Window.handle(), GLFW_KEY_K) == GLFW_PRESS)
+    {
+        m_IBLFactor -= iblSpeed * deltaTime;
+    }
+
+    m_IBLFactor = std::clamp(m_IBLFactor, 0.0f, 2.0f);
+
+    if (isKeyPressedOnce(GLFW_KEY_L))
+    {
+        m_AnimateSun = !m_AnimateSun;
+    }
+
+    auto setDebugMode = [&](int mode, const char* name)
+        {
+            m_DebugMode = mode;
+            std::cout << "Debug mode: " << name << '\n';
+        };
+
+    if (isKeyPressedOnce(GLFW_KEY_F1)) setDebugMode(0, "Final render");
+    if (isKeyPressedOnce(GLFW_KEY_F2)) setDebugMode(1, "Position buffer");
+    if (isKeyPressedOnce(GLFW_KEY_F3)) setDebugMode(2, "Normal buffer");
+    if (isKeyPressedOnce(GLFW_KEY_F4)) setDebugMode(3, "Albedo buffer");
+    if (isKeyPressedOnce(GLFW_KEY_F5)) setDebugMode(4, "Material properties");
+    if (isKeyPressedOnce(GLFW_KEY_F6)) setDebugMode(5, "Metallic");
+    if (isKeyPressedOnce(GLFW_KEY_F7)) setDebugMode(6, "Roughness");
+    if (isKeyPressedOnce(GLFW_KEY_F8)) setDebugMode(7, "Alpha channel");
+    if (isKeyPressedOnce(GLFW_KEY_F9)) setDebugMode(8, "Shadow visibility");
 }

@@ -11,7 +11,7 @@ struct UniformBufferObject
 
 struct ToneMappingPushConstants
 {
-    float exposure;
+    float exposure = 1.0f;
 };
 
 struct PushConstantData
@@ -30,6 +30,14 @@ struct PushConstantData
 
     int alphaMasked = 0;
     float alphaCutoff = 0.5f;
+};
+
+struct LightingPushConstants
+{
+    float iblFactor = 0.15f;
+    int debugMode = 0;
+    int padding0 = 0;
+    int padding1 = 0;
 };
 
 struct ShadowPushConstants

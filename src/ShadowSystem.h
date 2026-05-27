@@ -61,6 +61,7 @@ public:
 
     const glm::mat4& lightViewProjection() const;
     const glm::vec3& lightDirection() const;
+    void setLightDirection(const glm::vec3& direction);
 
 private:
     void createShadowResources(

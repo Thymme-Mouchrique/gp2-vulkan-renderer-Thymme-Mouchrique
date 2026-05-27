@@ -4,6 +4,9 @@
 
 #include "glm/glm.hpp"
 
+#define GLFW_INCLUDE_VULKAN
+#include <GLFW/glfw3.h>
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -108,6 +111,8 @@ private:
 
     VkFormat findDepthFormat() const;
 
+    void handleControls(float deltaTime);
+    bool isKeyPressedOnce(int key);
 private:
     Window& m_Window;
     Instance& m_Instance;
@@ -168,4 +173,14 @@ private:
     Camera m_Camera;
     uint32_t m_CurrentFrame = 0;
     float m_LastFrameTime = 0.0f;
+
+    float m_ExposureMultiplier = 1.0f;
+    float m_IBLFactor = 0.15f;
+
+    int m_DebugMode = 0;
+
+    bool m_AnimateSun = false;
+    float m_SunAnimationTime = 0.0f;
+
+    std::array<bool, 512> m_PreviousKeyStates{};
 };

@@ -18,7 +18,13 @@ void Camera::setRotation(float pitchRadians, float yawRadians)
 
 void Camera::updateMovement(Window& window, float deltaTime)
 {
-    const float speed = 5.0f;
+    float speed = 5.0f;
+
+    if (glfwGetKey(window.handle(), GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+        glfwGetKey(window.handle(), GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS)
+    {
+        speed *= 0.35f;
+    }
 
     glm::vec3 position = m_Position;
 
@@ -29,12 +35,16 @@ void Camera::updateMovement(Window& window, float deltaTime)
         std::sin(m_Yaw)
     };
 
+    forward = glm::normalize(forward);
+
     glm::vec3 right
     {
         -forward.z,
         0.0f,
         forward.x
     };
+
+    right = glm::normalize(right);
 
     if (glfwGetKey(window.handle(), GLFW_KEY_W) == GLFW_PRESS)
     {
@@ -56,12 +66,12 @@ void Camera::updateMovement(Window& window, float deltaTime)
         position -= right * speed * deltaTime;
     }
 
-    if (glfwGetKey(window.handle(), GLFW_KEY_E) == GLFW_PRESS)
+    if (glfwGetKey(window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
     {
         position.y += speed * deltaTime;
     }
 
-    if (glfwGetKey(window.handle(), GLFW_KEY_Q) == GLFW_PRESS)
+    if (glfwGetKey(window.handle(), GLFW_KEY_E) == GLFW_PRESS)
     {
         position.y -= speed * deltaTime;
     }
