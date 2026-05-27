@@ -57,14 +57,11 @@ namespace
             throw std::runtime_error("glTF accessor has no buffer view");
         }
 
-        const tinygltf::BufferView& view =
-            model.bufferViews[accessor.bufferView];
+        const tinygltf::BufferView& view = model.bufferViews[accessor.bufferView];
 
-        const tinygltf::Buffer& buffer =
-            model.buffers[view.buffer];
+        const tinygltf::Buffer& buffer = model.buffers[view.buffer];
 
-        const size_t stride =
-            accessor.ByteStride(view);
+        const size_t stride = accessor.ByteStride(view);
 
         const size_t offset =
             view.byteOffset +
@@ -462,37 +459,26 @@ void Model::loadFromGltf(
 
             if (primitive.material >= 0)
             {
-                const tinygltf::Material& material =
-                    gltfModel.materials[primitive.material];
+                const tinygltf::Material& material = gltfModel.materials[primitive.material];
 
-                out.metallicFactor =
-                    static_cast<float>(
-                        material.pbrMetallicRoughness.metallicFactor);
+                out.metallicFactor = static_cast<float>(material.pbrMetallicRoughness.metallicFactor);
 
-                out.roughnessFactor =
-                    static_cast<float>(
-                        material.pbrMetallicRoughness.roughnessFactor);
+                out.roughnessFactor = static_cast<float>(material.pbrMetallicRoughness.roughnessFactor);
             }
 
-            out.hasMetallicRoughnessTexture =
-                out.metallicRoughnessTextureIndex >= 0;
+            out.hasMetallicRoughnessTexture = out.metallicRoughnessTextureIndex >= 0;
 
-            out.normalTextureIndex =
-                getNormalTextureIndex(gltfModel, primitive.material);
+            out.normalTextureIndex = getNormalTextureIndex(gltfModel, primitive.material);
 
-            out.hasNormalTexture =
-                out.normalTextureIndex >= 0;
+            out.hasNormalTexture = out.normalTextureIndex >= 0;
 
             if (primitive.material >= 0)
             {
-                const tinygltf::Material& material =
-                    gltfModel.materials[primitive.material];
+                const tinygltf::Material& material = gltfModel.materials[primitive.material];
 
-                out.alphaMasked =
-                    material.alphaMode == "MASK";
+                out.alphaMasked = material.alphaMode == "MASK";
 
-                out.alphaCutoff =
-                    static_cast<float>(material.alphaCutoff);
+                out.alphaCutoff = static_cast<float>(material.alphaCutoff);
             }
 
             m_Primitives.push_back(std::move(out));
@@ -501,16 +487,13 @@ void Model::loadFromGltf(
     std::function<void(int, const glm::mat4&)> processNode =
         [&](int nodeIndex, const glm::mat4& parentTransform)
         {
-            const tinygltf::Node& node =
-                gltfModel.nodes[nodeIndex];
+            const tinygltf::Node& node = gltfModel.nodes[nodeIndex];
 
-            glm::mat4 nodeTransform =
-                parentTransform * getNodeTransform(node);
+            glm::mat4 nodeTransform = parentTransform * getNodeTransform(node);
 
             if (node.mesh >= 0)
             {
-                const tinygltf::Mesh& mesh =
-                    gltfModel.meshes[node.mesh];
+                const tinygltf::Mesh& mesh = gltfModel.meshes[node.mesh];
 
                 for (const tinygltf::Primitive& primitive : mesh.primitives)
                 {
@@ -536,8 +519,7 @@ void Model::loadFromGltf(
         throw std::runtime_error("glTF model has no valid scene");
     }
 
-    const tinygltf::Scene& scene =
-        gltfModel.scenes[sceneIndex];
+    const tinygltf::Scene& scene = gltfModel.scenes[sceneIndex];
 
     for (int nodeIndex : scene.nodes)
     {
@@ -554,8 +536,7 @@ int Model::getBaseColorTextureIndex(
         return 0;
     }
 
-    const tinygltf::Material& material =
-        gltfModel.materials[materialIndex];
+    const tinygltf::Material& material = gltfModel.materials[materialIndex];
 
     if (material.pbrMetallicRoughness.baseColorTexture.index < 0)
     {
@@ -574,8 +555,7 @@ int Model::getMetallicRoughnessTextureIndex(
         return -1;
     }
 
-    const tinygltf::Material& material =
-        gltfModel.materials[materialIndex];
+    const tinygltf::Material& material =gltfModel.materials[materialIndex];
 
     if (material.pbrMetallicRoughness.metallicRoughnessTexture.index < 0)
     {
@@ -594,8 +574,7 @@ int Model::getNormalTextureIndex(
         return -1;
     }
 
-    const tinygltf::Material& material =
-        gltfModel.materials[materialIndex];
+    const tinygltf::Material& material = gltfModel.materials[materialIndex];
 
     if (material.normalTexture.index < 0)
     {
@@ -615,30 +594,22 @@ void Model::draw(
 
         push.scale = 1.0f;
 
-        push.albedoTextureIndex =
-            primitive.albedoTextureIndex;
+        push.albedoTextureIndex = primitive.albedoTextureIndex;
 
-        push.metallicRoughnessTextureIndex =
-            primitive.metallicRoughnessTextureIndex;
+        push.metallicRoughnessTextureIndex = primitive.metallicRoughnessTextureIndex;
 
-        push.normalTextureIndex =
-            primitive.normalTextureIndex;
+        push.normalTextureIndex = primitive.normalTextureIndex;
 
         push.metallicFactor =
             primitive.metallicFactor;
 
-        push.roughnessFactor =
-            primitive.roughnessFactor;
+        push.roughnessFactor = primitive.roughnessFactor;
 
-        push.hasMetallicRoughnessTexture =
-            primitive.hasMetallicRoughnessTexture ? 1 : 0;
-        push.alphaMasked =
-            primitive.alphaMasked ? 1 : 0;
+        push.hasMetallicRoughnessTexture =primitive.hasMetallicRoughnessTexture ? 1 : 0;
+        push.alphaMasked = primitive.alphaMasked ? 1 : 0;
 
-        push.alphaCutoff =
-            primitive.alphaCutoff;
-        push.hasNormalTexture =
-            primitive.hasNormalTexture ? 1 : 0;
+        push.alphaCutoff = primitive.alphaCutoff;
+        push.hasNormalTexture = primitive.hasNormalTexture ? 1 : 0;
 
         vkCmdPushConstants(
             commandBuffer,

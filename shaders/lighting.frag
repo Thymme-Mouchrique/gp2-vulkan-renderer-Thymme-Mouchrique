@@ -275,14 +275,14 @@ void main()
     // F6 - metallic
     if (push.debugMode == 5)
     {
-        outColor = vec4(vec3(metallic), 1.0);
+        outColor = vec4(vec3(material.r), 1.0);
         return;
     }
 
     // F7 - roughness
     if (push.debugMode == 6)
     {
-        outColor = vec4(vec3(roughness), 1.0);
+        outColor = vec4(vec3(material.g), 1.0);
         return;
     }
 

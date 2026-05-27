@@ -67,10 +67,11 @@ void main()
 
     if (push.hasMetallicRoughnessTexture == 1)
     {
-        vec4 metallicRoughness = texture(textures[fragMetallicRoughnessTextureIndex], fragTexCoord);
+        vec4 metallicRoughness =
+            texture(textures[fragMetallicRoughnessTextureIndex], fragTexCoord);
 
-        roughness = metallicRoughness.g;
-        metallic = metallicRoughness.b;
+        roughness *= metallicRoughness.g;
+        metallic *= metallicRoughness.b;
     }
 
     roughness = clamp(roughness, 0.04, 1.0);
@@ -78,7 +79,7 @@ void main()
 
     vec3 encodedNormal = worldNormal * 0.5 + 0.5;
 
-    outAlbedo = vec4(albedo, 1.0);
+    outAlbedo = vec4(albedo, sampledAlbedo.a);
     outNormal = vec4(encodedNormal, 1.0);
     outMaterial = vec4(metallic, roughness, 0.0, 1.0);
     outPosition = vec4(fragWorldPosition, 1.0);

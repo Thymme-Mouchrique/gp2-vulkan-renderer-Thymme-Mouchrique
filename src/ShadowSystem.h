@@ -20,7 +20,6 @@ class ShadowSystem final
 {
 public:
     static constexpr uint32_t SHADOW_MAP_SIZE = 4096;
-
 public:
     ShadowSystem() = default;
 
