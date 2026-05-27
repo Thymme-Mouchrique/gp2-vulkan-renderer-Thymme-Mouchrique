@@ -50,30 +50,6 @@ void LightingSystem::cleanup()
 
 void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& directionalLightDirection)
 {
-    /*LightBufferObject lightBuffer{};
-
-    lightBuffer.lightCount = 4;
-    lightBuffer.useDirectionalLight = 1;
-
-    lightBuffer.lights[0].position = glm::vec4(0.0f, 4.0f, 0.0f, 1.0f);
-    lightBuffer.lights[0].color = glm::vec4(20.0f, 12.0f, 8.0f, 1.0f);
-
-    lightBuffer.lights[1].position = glm::vec4(4.0f, 2.0f, 0.0f, 1.0f);
-    lightBuffer.lights[1].color = glm::vec4(8.0f, 12.0f, 20.0f, 1.0f);
-
-    lightBuffer.lights[2].position = glm::vec4(-4.0f, 2.0f, 0.0f, 1.0f);
-    lightBuffer.lights[2].color = glm::vec4(20.0f, 8.0f, 8.0f, 1.0f);
-
-    lightBuffer.lights[3].position = glm::vec4(0.0f, 2.0f, 4.0f, 1.0f);
-    lightBuffer.lights[3].color = glm::vec4(8.0f, 20.0f, 8.0f, 1.0f);
-
-    lightBuffer.directionalLight.direction =
-        glm::vec4(glm::normalize(glm::vec3(-0.577f, -0.577f, -0.577f)), 0.0f);
-
-    lightBuffer.directionalLight.color =
-        glm::vec4(1.5f, 1.45f, 1.35f, 1.0f);*/
-
-
     LightBufferObject lightBuffer{};
 
     lightBuffer.lightCount = 1;

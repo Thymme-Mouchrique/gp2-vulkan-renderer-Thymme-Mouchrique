@@ -345,8 +345,7 @@ void main()
         finalLighting += directionalLighting * shadow;
     }
 
-    int count =
-        min(lightBuffer.lightCount, 4);
+    int count = min(lightBuffer.lightCount, 4);
 
     for (int i = 0; i < count; ++i)
     {

@@ -113,6 +113,10 @@ private:
 
     void handleControls(float deltaTime);
     bool isKeyPressedOnce(int key);
+
+    void printControls() const;
+
+
 private:
     Window& m_Window;
     Instance& m_Instance;
