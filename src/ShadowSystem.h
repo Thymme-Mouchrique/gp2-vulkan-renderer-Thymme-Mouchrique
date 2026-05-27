@@ -90,5 +90,5 @@ private:
 
     glm::mat4 m_LightViewProj{ 1.0f };
 
-    glm::vec3 m_LightDirection = glm::normalize(glm::vec3(-0.25f, -1.0f, -0.20f)); // X Y Z 
+    glm::vec3 m_LightDirection = glm::normalize(glm::vec3(-0.45f, -5.40f, -0.80f));
 };

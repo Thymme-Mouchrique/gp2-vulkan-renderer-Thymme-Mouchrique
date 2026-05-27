@@ -227,11 +227,7 @@ void ShadowSystem::updateLightMatrix(const std::vector<Model>& models)
         }
     }
 
-    constexpr float padding = 50.0f;
-
-    const float nearPlane = std::max(0.1f, -maxLS.z - padding);
-
-    const float farPlane = -minLS.z + padding;
+    constexpr float padding = 10.0f;
 
     const glm::mat4 lightProjection =
         glm::orthoRH_ZO(
@@ -239,8 +235,8 @@ void ShadowSystem::updateLightMatrix(const std::vector<Model>& models)
             maxLS.x + padding,
             minLS.y - padding,
             maxLS.y + padding,
-            nearPlane,
-            farPlane);
+            -maxLS.z - padding,
+            -minLS.z + padding);
 
     m_LightViewProj = lightProjection * lightView;
 }
@@ -312,19 +308,7 @@ void ShadowSystem::recordPass(
 
     for (const Model& model : models)
     {
-        ShadowPushConstants pushConstants{};
-        pushConstants.lightViewProj = m_LightViewProj;
-        pushConstants.model = model.modelMatrix();
-
-        vkCmdPushConstants(
-            commandBuffer,
-            shadowPipeline.layout(),
-            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-            0,
-            sizeof(pushConstants),
-            &pushConstants);
-
-        model.drawShadow(commandBuffer);
+        model.drawShadow(commandBuffer, shadowPipeline.layout(), m_LightViewProj);
     }
 
     vkCmdEndRendering(commandBuffer);

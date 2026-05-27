@@ -653,10 +653,26 @@ void Model::draw(
     }
 }
 
-void Model::drawShadow(VkCommandBuffer commandBuffer) const
+void Model::drawShadow(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout,const glm::mat4& lightViewProj) const
 {
     for (const Primitive& primitive : m_Primitives)
     {
+        ShadowPushConstants push{};
+
+        push.lightViewProj = lightViewProj;
+        push.model = m_ModelMatrix;
+        push.albedoTextureIndex = primitive.albedoTextureIndex;
+        push.alphaMasked = primitive.alphaMasked ? 1 : 0;
+        push.alphaCutoff = primitive.alphaCutoff;
+
+        vkCmdPushConstants(
+            commandBuffer,
+            pipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+            0,
+            sizeof(ShadowPushConstants),
+            &push);
+
         primitive.mesh.bind(commandBuffer);
         primitive.mesh.draw(commandBuffer);
     }

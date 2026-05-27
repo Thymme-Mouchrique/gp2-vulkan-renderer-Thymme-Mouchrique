@@ -156,7 +156,7 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     attributes[1].format = VK_FORMAT_R32G32_SFLOAT;
     attributes[1].offset = offsetof(Vertex, uv);
 
-    const uint32_t attributeCount = m_EnableDepthBias ? 1u : static_cast<uint32_t>(attributes.size());
+    const uint32_t attributeCount = static_cast<uint32_t>(attributes.size());
 
     VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
     vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -166,8 +166,7 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     vertexInputInfo.pVertexAttributeDescriptions = attributes.data();
 
     VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
-    inputAssembly.sType =
-        VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
     inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     inputAssembly.primitiveRestartEnable = VK_FALSE;
 
@@ -195,9 +194,9 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     rasterizer.lineWidth = 1.0f;
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
     rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rasterizer.depthBiasEnable = VK_TRUE;
-    rasterizer.depthBiasConstantFactor = 1.25f;
-    rasterizer.depthBiasSlopeFactor = 2.0f;
+    rasterizer.depthBiasEnable = m_EnableDepthBias ? VK_TRUE : VK_FALSE;
+    rasterizer.depthBiasConstantFactor = m_EnableDepthBias ? 0.25f : 0.0f;
+    rasterizer.depthBiasSlopeFactor = m_EnableDepthBias ? 0.75f : 0.0f;
     rasterizer.depthBiasClamp = 0.0f;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};

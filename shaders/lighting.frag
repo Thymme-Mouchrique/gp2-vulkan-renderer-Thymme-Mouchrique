@@ -160,7 +160,7 @@ float CalculateShadow(
         return 1.0;
     }
 
-    float bias = 0.0005;
+    float bias = 0;
 
     vec2 texelSize =
         1.0 / vec2(textureSize(shadowMap, 0));

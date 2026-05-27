@@ -161,11 +161,11 @@ private:
 
     LightingSystem m_LightingSystem;
     SyncObjects m_SyncObjects;
+
 private:
         ShadowSystem m_ShadowSystem;
 private:
     Camera m_Camera;
     uint32_t m_CurrentFrame = 0;
     float m_LastFrameTime = 0.0f;
-
 };

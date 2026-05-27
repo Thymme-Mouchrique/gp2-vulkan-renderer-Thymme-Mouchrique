@@ -36,4 +36,9 @@ struct ShadowPushConstants
 {
     glm::mat4 lightViewProj;
     glm::mat4 model;
+
+    int albedoTextureIndex = 0;
+    int alphaMasked = 0;
+    float alphaCutoff = 0.5f;
+    int padding = 0;
 };

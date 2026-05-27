@@ -39,8 +39,7 @@ public:
 
     void draw(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout) const;
 
-    void drawShadow(VkCommandBuffer commandBuffer) const;
-
+    void drawShadow(VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout, const glm::mat4& lightViewProj) const;
     const std::vector<Texture*>& textureRefs() const
     {
         return m_TextureRefs;

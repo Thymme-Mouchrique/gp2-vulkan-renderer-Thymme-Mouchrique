@@ -15,6 +15,9 @@ layout(push_constant) uniform PushConstantData
 
     int hasMetallicRoughnessTexture;
     int hasNormalTexture;
+
+    int alphaMasked;
+    float alphaCutoff;
 } push;
 
 layout(location = 0) in vec3 fragColor;
@@ -36,8 +39,8 @@ layout(location = 3) out vec4 outPosition;
 void main()
 {
     vec4 sampledAlbedo = texture(textures[fragAlbedoTextureIndex], fragTexCoord);
-
-    if (sampledAlbedo.a < 0.1)
+    
+    if (push.alphaMasked == 1 && sampledAlbedo.a < push.alphaCutoff)
     {
         discard;
     }

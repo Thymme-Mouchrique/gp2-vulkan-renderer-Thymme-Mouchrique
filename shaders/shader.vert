@@ -20,6 +20,9 @@ layout(push_constant) uniform PushConstantData
 
     int hasMetallicRoughnessTexture;
     int hasNormalTexture;
+
+    int alphaMasked;
+    float alphaCutoff;
 } push;
 
 layout(location = 0) in vec3 inPosition;
