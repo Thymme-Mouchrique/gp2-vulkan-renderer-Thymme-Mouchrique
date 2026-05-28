@@ -82,8 +82,12 @@ void Renderer::initializeRenderer()
 
 void Renderer::createSwapChainResources()
 {
-    createDepthResources();
-    createGBufferResources();
+    m_GBuffer.create(
+        m_Allocator,
+        m_PhysicalDevice,
+        m_LogicalDevice,
+        m_CommandSystem,
+        m_SwapChain);
 }
 
 void Renderer::recreateSwapChainResources()
@@ -292,52 +296,6 @@ float Renderer::calculateExposure(float aperture, float shutterSpeed, float iso)
     return 1.0f / (1.2f * std::pow(2.0f, ev100));
 }
 
-VkFormat Renderer::findSupportedFormat(
-    const std::vector<VkFormat>& candidates,
-    VkImageTiling tiling,
-    VkFormatFeatureFlags features) const
-{
-    for (const VkFormat format : candidates)
-    {
-        VkFormatProperties properties{};
-
-        vkGetPhysicalDeviceFormatProperties(
-            m_PhysicalDevice.handle(),
-            format,
-            &properties);
-
-        if (tiling == VK_IMAGE_TILING_LINEAR)
-        {
-            if ((properties.linearTilingFeatures & features) == features)
-            {
-                return format;
-            }
-        }
-
-        if (tiling == VK_IMAGE_TILING_OPTIMAL)
-        {
-            if ((properties.optimalTilingFeatures & features) == features)
-            {
-                return format;
-            }
-        }
-    }
-
-    throw std::runtime_error("failed to find supported format");
-}
-
-VkFormat Renderer::findDepthFormat() const
-{
-    return findSupportedFormat(
-        {
-            VK_FORMAT_D32_SFLOAT,
-            VK_FORMAT_D32_SFLOAT_S8_UINT,
-            VK_FORMAT_D24_UNORM_S8_UINT
-        },
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
-}
-
 void Renderer::updateProjection()
 {
     m_Camera.updateProjection(
@@ -376,14 +334,7 @@ void Renderer::cleanup()
 
 void Renderer::cleanupSwapChainResources()
 {
-    m_HDRColor.reset();
-
-    m_GBufferPosition.reset();
-    m_GBufferMaterial.reset();
-    m_GBufferNormal.reset();
-    m_GBufferAlbedo.reset();
-
-    m_DepthImage.reset();
+    m_GBuffer.cleanup();
 }
 
 void Renderer::createPipelines()
@@ -645,10 +596,10 @@ void Renderer::createDescriptors()
     m_LightingDescriptorManager = LightingDescriptorManager(
         m_LogicalDevice,
         m_LightingPipeline.descriptorSetLayout(),
-        *m_GBufferAlbedo,
-        *m_GBufferNormal,
-        *m_GBufferMaterial,
-        *m_GBufferPosition,
+        m_GBuffer.albedo(),
+        m_GBuffer.normal(),
+        m_GBuffer.material(),
+        m_GBuffer.position(),
         *m_EnvironmentCubeMap,
         *m_IrradianceMap,
         m_ShadowSystem.shadowMap(),
@@ -661,7 +612,7 @@ void Renderer::createDescriptors()
     m_ToneMappingDescriptorManager = ToneMappingDescriptorManager(
         m_LogicalDevice,
         m_ToneMappingPipeline.descriptorSetLayout(),
-        *m_HDRColor,
+        m_GBuffer.hdrColor(),
         MAX_FRAMES_IN_FLIGHT);
 }
 
@@ -680,150 +631,6 @@ void Renderer::createSyncObjects()
         m_LogicalDevice,
         MAX_FRAMES_IN_FLIGHT,
         m_SwapChain.imageCount());
-}
-
-void Renderer::createDepthResources()
-{
-    VkFormat depthFormat = findDepthFormat();
-
-    m_DepthImage = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        m_SwapChain.extent().width,
-        m_SwapChain.extent().height,
-        depthFormat,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_DEPTH_BIT,
-        1);
-
-    VkCommandBuffer commandBuffer = m_CommandSystem.beginSingleTime();
-
-    m_DepthImage->transitionLayout(
-        commandBuffer,
-        depthFormat,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-        1);
-
-    m_CommandSystem.endSingleTime(commandBuffer);
-}
-void Renderer::createGBufferResources()
-{
-    const uint32_t width = m_SwapChain.extent().width;
-    const uint32_t height = m_SwapChain.extent().height;
-
-    m_GBufferAlbedo = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        width,
-        height,
-        VK_FORMAT_R8G8B8A8_SRGB,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        1);
-
-    m_GBufferNormal = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        width,
-        height,
-        VK_FORMAT_R16G16B16A16_SFLOAT,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        1);
-
-    m_GBufferMaterial = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        width,
-        height,
-        VK_FORMAT_R8G8B8A8_UNORM,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        1);
-
-    m_GBufferPosition = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        width,
-        height,
-        VK_FORMAT_R16G16B16A16_SFLOAT,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        1);
-
-    m_HDRColor = std::make_unique<Image>(
-        m_Allocator,
-        m_PhysicalDevice,
-        m_LogicalDevice,
-        width,
-        height,
-        VK_FORMAT_R32G32B32A32_SFLOAT,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-        VK_IMAGE_USAGE_SAMPLED_BIT,
-        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        1);
-
-    VkCommandBuffer commandBuffer =
-        m_CommandSystem.beginSingleTime();
-
-    transitionImage(
-        commandBuffer,
-        m_GBufferAlbedo->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    transitionImage(
-        commandBuffer,
-        m_GBufferNormal->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    transitionImage(
-        commandBuffer,
-        m_GBufferMaterial->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    transitionImage(
-        commandBuffer,
-        m_GBufferPosition->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    transitionImage(
-        commandBuffer,
-        m_HDRColor->handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    m_CommandSystem.endSingleTime(commandBuffer);
 }
 
 
@@ -1076,7 +883,7 @@ void Renderer::recordCommandBuffer(
 
     transitionImage(
         commandBuffer,
-        m_HDRColor->handle(),
+        m_GBuffer.hdrColor().handle(),
         VK_IMAGE_ASPECT_COLOR_BIT,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
@@ -1085,7 +892,7 @@ void Renderer::recordCommandBuffer(
 
     transitionImage(
         commandBuffer,
-        m_HDRColor->handle(),
+        m_GBuffer.hdrColor().handle(),
         VK_IMAGE_ASPECT_COLOR_BIT,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -1111,7 +918,7 @@ void Renderer::recordDepthPrepass(VkCommandBuffer commandBuffer)
 
     VkRenderingAttachmentInfo depthAttachment{};
     depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    depthAttachment.imageView = m_DepthImage->view();
+    depthAttachment.imageView = m_GBuffer.depth().view();
     depthAttachment.imageLayout =
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -1180,21 +987,19 @@ void Renderer::recordGeometryPass(VkCommandBuffer commandBuffer)
 
     VkRenderingAttachmentInfo gbufferAttachments[4]{};
 
-    Image* gbufferImages[4] =
+    Image* gBufferImages[] =
     {
-        m_GBufferAlbedo.get(),
-        m_GBufferNormal.get(),
-        m_GBufferMaterial.get(),
-        m_GBufferPosition.get()
+        &m_GBuffer.albedo(),
+        &m_GBuffer.normal(),
+        &m_GBuffer.material(),
+        &m_GBuffer.position()
     };
 
     for (uint32_t i = 0; i < 4; ++i)
     {
-        gbufferAttachments[i].sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-        gbufferAttachments[i].imageView = gbufferImages[i]->view();
-        gbufferAttachments[i].imageLayout =
-            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        gbufferAttachments[i].sType =VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        gbufferAttachments[i].imageView = gBufferImages[i]->view();
+        gbufferAttachments[i].imageLayout =VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         gbufferAttachments[i].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         gbufferAttachments[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         gbufferAttachments[i].clearValue = clearColor;
@@ -1202,9 +1007,8 @@ void Renderer::recordGeometryPass(VkCommandBuffer commandBuffer)
 
     VkRenderingAttachmentInfo depthAttachment{};
     depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    depthAttachment.imageView = m_DepthImage->view();
-    depthAttachment.imageLayout =
-        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depthAttachment.imageView = m_GBuffer.depth().view();
+    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     depthAttachment.clearValue = clearDepth;
@@ -1253,7 +1057,7 @@ void Renderer::recordLightingPass(VkCommandBuffer commandBuffer)
 
     VkRenderingAttachmentInfo hdrAttachment{};
     hdrAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    hdrAttachment.imageView = m_HDRColor->view();
+    hdrAttachment.imageView = m_GBuffer.hdrColor().view();
     hdrAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     hdrAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     hdrAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -1392,10 +1196,10 @@ void Renderer::transitionGBuffer(
 {
     for (Image* image :
         {
-            m_GBufferAlbedo.get(),
-            m_GBufferNormal.get(),
-            m_GBufferMaterial.get(),
-            m_GBufferPosition.get()
+            &m_GBuffer.albedo(),
+            &m_GBuffer.normal(),
+            &m_GBuffer.material(),
+            &m_GBuffer.position()
         })
     {
         transitionImage(

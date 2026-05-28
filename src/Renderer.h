@@ -34,6 +34,8 @@
 #include "VulkanAllocator.h"
 #include "Window.h"
 #include "ShadowSystem.h"
+#include "GBuffer.h"
+
 
 class Renderer final
 {
@@ -151,14 +153,7 @@ private:
     CubeMapDescriptorManager m_IrradianceDescriptorManager;
 
 private:
-    std::unique_ptr<Image> m_DepthImage;
-    
-    std::unique_ptr<Image> m_GBufferAlbedo;
-    std::unique_ptr<Image> m_GBufferNormal;
-    std::unique_ptr<Image> m_GBufferMaterial;
-    std::unique_ptr<Image> m_GBufferPosition;
-
-    std::unique_ptr<Image> m_HDRColor;
+	GBuffer m_GBuffer;
 
 private:
     std::unique_ptr<Texture> m_EnvironmentHDR;
