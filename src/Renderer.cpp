@@ -196,11 +196,7 @@ void Renderer::drawFrame()
     m_LightingSystem.update(static_cast<uint32_t>(m_CurrentFrame),m_Camera, m_ShadowSystem.lightDirection());
 
     const float exposure =
-        calculateExposure(
-            m_Camera.aperture(),
-            m_Camera.shutterSpeed(),
-            m_Camera.iso()) *
-        m_ExposureMultiplier;
+        m_Camera.exposure() * m_ExposureMultiplier;
 
     RenderPassRecorder::recordFrame(
         commandBuffer,
@@ -328,13 +324,6 @@ void Renderer::recreateSwapChain()
     recreateDescriptors();
 
     createSyncObjects();
-}
-
-float Renderer::calculateExposure(float aperture, float shutterSpeed, float iso) const
-{
-    const float ev100 = std::log2((aperture * aperture) / shutterSpeed * 100.0f / iso);
-
-    return 1.0f / (1.2f * std::pow(2.0f, ev100));
 }
 
 void Renderer::updateProjection()

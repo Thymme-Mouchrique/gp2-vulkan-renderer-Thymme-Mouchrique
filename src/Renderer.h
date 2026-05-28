@@ -83,8 +83,6 @@ private:
     void updateProjection();
     void updateUniformBuffer(uint32_t currentFrame);
 
-    float calculateExposure(float aperture, float shutterSpeed, float iso) const;
-
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features) const;
 
     VkFormat findDepthFormat() const;

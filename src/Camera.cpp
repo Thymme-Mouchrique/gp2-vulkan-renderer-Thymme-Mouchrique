@@ -168,3 +168,11 @@ glm::mat4 Camera::view() const
         m_Position + glm::normalize(direction),
         glm::vec3{ 0.0f, 1.0f, 0.0f });
 }
+
+float Camera::exposure() const
+{
+    // EV100 = exp value at ISO 100 
+    const float ev100 = std::log2((m_Aperture * m_Aperture) / m_ShutterSpeed * 100.0f / m_ISO);
+
+    return 1.0f / (1.2f * std::pow(2.0f, ev100));
+}

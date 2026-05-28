@@ -27,7 +27,7 @@ public:
     float aperture() const { return m_Aperture; }
     float shutterSpeed() const { return m_ShutterSpeed; }
     float iso() const { return m_ISO; }
-
+    float exposure() const;
 private:
     glm::vec3 m_Position{ 0.0f, 1.0f, 0.0f };
 
