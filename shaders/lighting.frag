@@ -53,14 +53,21 @@ layout(location = 0) out vec4 outColor;
 
 const float PI = 3.14159265359;
 
+vec3 TransformEnvironmentSampleDirection(vec3 direction)
+{
+    return vec3(-direction.x, -direction.y, direction.z);
+}
+
+vec3 TransformIrradianceSampleDirection(vec3 direction)
+{
+    return vec3(direction.x, -direction.y, direction.z);
+}
+
 vec3 WorldToShadowCoords(vec3 worldPosition)
 {
     vec4 lightSpace = shadowData.lightViewProj * vec4(worldPosition, 1.0);
-
     vec3 projCoords = lightSpace.xyz / lightSpace.w;
-
     projCoords.xy = projCoords.xy * 0.5 + 0.5;
-
     return projCoords;
 }
 
@@ -68,13 +75,10 @@ float DistributionGGX(vec3 normal, vec3 halfway, float roughness)
 {
     float a = roughness * roughness;
     float a2 = a * a;
-
     float nDotH = max(dot(normal, halfway), 0.0);
     float nDotH2 = nDotH * nDotH;
-
     float denominator = nDotH2 * (a2 - 1.0) + 1.0;
     denominator = PI * denominator * denominator;
-
     return a2 / max(denominator, 0.0001);
 }
 
@@ -82,41 +86,25 @@ float GeometrySchlickGGX(float nDotV, float roughness)
 {
     float r = roughness + 1.0;
     float k = (r * r) / 8.0;
-
     float denominator = nDotV * (1.0 - k) + k;
-
     return nDotV / max(denominator, 0.0001);
 }
 
-float GeometrySmith(
-    vec3 normal,
-    vec3 viewDirection,
-    vec3 lightDirection,
-    float roughness)
+float GeometrySmith(vec3 normal, vec3 viewDirection, vec3 lightDirection, float roughness)
 {
     float nDotV = max(dot(normal, viewDirection), 0.0);
     float nDotL = max(dot(normal, lightDirection), 0.0);
-
     float ggxView = GeometrySchlickGGX(nDotV, roughness);
     float ggxLight = GeometrySchlickGGX(nDotL, roughness);
-
     return ggxView * ggxLight;
 }
 
 vec3 FresnelSchlick(float cosTheta, vec3 f0)
 {
-    return f0 + (1.0 - f0) *
-        pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+    return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
-vec3 CalculateBRDF(
-    vec3 albedo,
-    vec3 normal,
-    vec3 viewDirection,
-    vec3 lightDirection,
-    vec3 radiance,
-    float metallic,
-    float roughness)
+vec3 CalculateBRDF(vec3 albedo, vec3 normal, vec3 viewDirection, vec3 lightDirection, vec3 radiance, float metallic, float roughness)
 {
     vec3 halfway = normalize(viewDirection + lightDirection);
 
@@ -125,21 +113,14 @@ vec3 CalculateBRDF(
 
     float ndf = DistributionGGX(normal, halfway, roughness);
     float geometry = GeometrySmith(normal, viewDirection, lightDirection, roughness);
-
     vec3 fresnel = FresnelSchlick(max(dot(halfway, viewDirection), 0.0), f0);
 
     vec3 numerator = ndf * geometry * fresnel;
-
-    float denominator =
-        4.0 *
-        max(dot(normal, viewDirection), 0.0) *
-        max(dot(normal, lightDirection), 0.0);
-
+    float denominator = 4.0 * max(dot(normal, viewDirection), 0.0) * max(dot(normal, lightDirection), 0.0);
     vec3 specular = numerator / max(denominator, 0.0001);
 
     vec3 kS = fresnel;
     vec3 kD = vec3(1.0) - kS;
-
     kD *= 1.0 - metallic;
 
     float nDotL = max(dot(normal, lightDirection), 0.0);
@@ -147,10 +128,7 @@ vec3 CalculateBRDF(
     return (kD * albedo / PI + specular) * radiance * nDotL;
 }
 
-float CalculateShadow(
-    vec3 worldPosition,
-    vec3 normal,
-    vec3 lightDirection)
+float CalculateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection)
 {
     float nDotL = dot(normal, lightDirection);
 
@@ -161,18 +139,13 @@ float CalculateShadow(
 
     vec3 coords = WorldToShadowCoords(worldPosition);
 
-    if (coords.x < 0.0 || coords.x > 1.0 ||
-        coords.y < 0.0 || coords.y > 1.0 ||
-        coords.z < 0.0 || coords.z > 1.0)
+    if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0 || coords.z < 0.0 || coords.z > 1.0)
     {
         return 1.0;
     }
 
-    float bias = 0;
-
-    vec2 texelSize =
-        1.0 / vec2(textureSize(shadowMap, 0));
-
+    float bias = 0.0;
+    vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
     float visibility = 0.0;
 
     for (int x = -1; x <= 1; ++x)
@@ -180,34 +153,24 @@ float CalculateShadow(
         for (int y = -1; y <= 1; ++y)
         {
             vec2 offset = vec2(x, y) * texelSize;
-
-            visibility += texture(
-                shadowMap,
-                vec3(coords.xy + offset, coords.z - bias));
+            visibility += texture(shadowMap, vec3(coords.xy + offset, coords.z - bias));
         }
     }
 
     return visibility / 9.0;
 }
 
-vec3 SampleSky()
+vec3 SampleSky(ivec2 pixelCoord)
 {
-    vec2 resolution = vec2(textureSize(gPosition, 0));
+    vec2 uv = (vec2(pixelCoord) + vec2(0.5)) / vec2(textureSize(gPosition, 0));
+    vec2 ndc = uv * 2.0 - 1.0;
 
-    vec2 uv = (gl_FragCoord.xy / resolution) * 2.0 - 1.0;
-
-    vec4 clip = vec4(uv.x, uv.y, 1.0, 1.0);
-
+    vec4 clip = vec4(ndc, 1.0, 1.0);
     vec4 world = cameraData.inverseViewProjection * clip;
     world /= world.w;
 
-    vec3 skyDirection =
-        normalize(world.xyz - cameraData.cameraPosition.xyz);
-
-    skyDirection.y *= -1.0;
-    skyDirection.x *= -1.0;
-
-    return texture(environmentMap, skyDirection).rgb;
+    vec3 skyDirection = normalize(world.xyz - cameraData.cameraPosition.xyz);
+    return texture(environmentMap, TransformEnvironmentSampleDirection(skyDirection)).rgb;
 }
 
 void main()
@@ -215,11 +178,9 @@ void main()
     ivec2 pixelCoord = ivec2(gl_FragCoord.xy);
 
     vec4 albedoSample = texelFetch(gAlbedo, pixelCoord, 0);
-
     vec3 albedo = albedoSample.rgb;
 
     vec3 encodedNormal = texelFetch(gNormal, pixelCoord, 0).rgb;
-
     vec4 material = texelFetch(gMaterial, pixelCoord, 0);
 
     vec4 positionSample = texelFetch(gPosition, pixelCoord, 0);
@@ -229,70 +190,57 @@ void main()
 
     if (!hasGeometry)
     {
-        outColor = vec4(SampleSky(), 1.0);
+        outColor = vec4(SampleSky(pixelCoord), 1.0);
         return;
     }
 
     vec3 normal = normalize(encodedNormal * 2.0 - 1.0);
-
     float metallic = material.r;
-
     float roughness = material.g;
 
-    // F2 - position buffer
     if (push.debugMode == 1)
     {
-        vec3 p = worldPosition;
-
-        vec3 normalizedPosition = p * 0.01 + 0.5;
-
+        vec3 normalizedPosition = worldPosition * 0.01 + 0.5;
         outColor = vec4(clamp(normalizedPosition, 0.0, 1.0), 1.0);
         return;
     }
 
-    // F3 - normal buffer
     if (push.debugMode == 2)
     {
         outColor = vec4(encodedNormal, 1.0);
         return;
     }
 
-    // F4 - albedo buffer
     if (push.debugMode == 3)
     {
         outColor = vec4(albedo, 1.0);
         return;
     }
 
-    // F5 - material properties
     if (push.debugMode == 4)
     {
         outColor = vec4(material.rgb, 1.0);
         return;
     }
 
-    // F6 - metallic
     if (push.debugMode == 5)
     {
         outColor = vec4(vec3(material.r), 1.0);
         return;
     }
 
-    // F7 - roughness
     if (push.debugMode == 6)
     {
         outColor = vec4(vec3(material.g), 1.0);
         return;
     }
 
-    // F8 - alpha channel
     if (push.debugMode == 7)
     {
         outColor = vec4(vec3(albedoSample.a), 1.0);
         return;
     }
 
-    // F9 - shadow visibility
     if (push.debugMode == 8)
     {
         if (lightBuffer.useDirectionalLight == 0)
@@ -302,45 +250,45 @@ void main()
         }
 
         vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction.xyz);
-
         vec3 coords = WorldToShadowCoords(worldPosition);
 
-        if (coords.x < 0.0 || coords.x > 1.0 ||
-            coords.y < 0.0 || coords.y > 1.0 ||
-            coords.z < 0.0 || coords.z > 1.0)
+        if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0 || coords.z < 0.0 || coords.z > 1.0)
         {
             outColor = vec4(1.0, 0.0, 1.0, 1.0);
             return;
         }
 
         float shadow = CalculateShadow(worldPosition, normal, lightDirection);
-
         outColor = vec4(vec3(shadow), 1.0);
         return;
     }
 
-    vec3 viewDirection = normalize(cameraData.cameraPosition.xyz - worldPosition);
+    if (push.debugMode == 9)
+    {
+        vec3 irradianceDirection = TransformIrradianceSampleDirection(normal);
+        vec3 diffuseIrradiance = texture(irradianceMap, irradianceDirection).rgb;
+        outColor = vec4(diffuseIrradiance, 1.0);
+        return;
+    }
 
+    vec3 viewDirection = normalize(cameraData.cameraPosition.xyz - worldPosition);
     vec3 finalLighting = vec3(0.0);
 
     if (lightBuffer.useDirectionalLight == 1)
     {
-        vec3 lightDirection =normalize(-lightBuffer.directionalLight.direction.xyz);
-
+        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction.xyz);
         vec3 radiance = lightBuffer.directionalLight.color.rgb;
 
-        vec3 directionalLighting =
-            CalculateBRDF(
-                albedo,
-                normal,
-                viewDirection,
-                lightDirection,
-                radiance,
-                metallic,
-                roughness);
+        vec3 directionalLighting = CalculateBRDF(
+            albedo,
+            normal,
+            viewDirection,
+            lightDirection,
+            radiance,
+            metallic,
+            roughness);
 
         float shadow = CalculateShadow(worldPosition, normal, lightDirection);
-
         finalLighting += directionalLighting * shadow;
     }
 
@@ -349,33 +297,33 @@ void main()
     for (int i = 0; i < count; ++i)
     {
         vec3 lightPosition = lightBuffer.lights[i].position.xyz;
-
         vec3 lightColor = lightBuffer.lights[i].color.rgb;
-
         vec3 lightDirection = normalize(lightPosition - worldPosition);
-
         float distance = length(lightPosition - worldPosition);
-
         float attenuation = 1.0 / max(distance * distance, 0.01);
-
         vec3 radiance = lightColor * attenuation;
 
-        finalLighting +=
-            CalculateBRDF(
-                albedo,
-                normal,
-                viewDirection,
-                lightDirection,
-                radiance,
-                metallic,
-                roughness);
+        finalLighting += CalculateBRDF(
+            albedo,
+            normal,
+            viewDirection,
+            lightDirection,
+            radiance,
+            metallic,
+            roughness);
     }
 
-    vec3 irradianceDirection = normal;
+    vec3 f0 = mix(vec3(0.04), albedo, metallic);
+    float nDotV = max(dot(normal, viewDirection), 0.0);
+    vec3 fresnel = FresnelSchlick(nDotV, f0);
 
-    irradianceDirection.y *= -1.0;
+    vec3 kS = fresnel;
+    vec3 kD = vec3(1.0) - kS;
+    kD *= 1.0 - metallic;
 
-    vec3 ambient =texture(irradianceMap, irradianceDirection).rgb *albedo * push.iblFactor;
+    vec3 irradianceDirection = TransformIrradianceSampleDirection(normal);
+    vec3 diffuseIrradiance = texture(irradianceMap, irradianceDirection).rgb;
+    vec3 ambient = kD * diffuseIrradiance * albedo * push.iblFactor;
 
     outColor = vec4(ambient + finalLighting, 1.0);
 }
