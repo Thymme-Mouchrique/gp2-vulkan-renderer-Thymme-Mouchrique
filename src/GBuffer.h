@@ -57,7 +57,12 @@ public:
 
     VkFormat depthFormat() const { return m_DepthFormat; }
 
-    void transitionAttachments(
+    void transitionColorAttachments(
+        VkCommandBuffer commandBuffer,
+        VkImageLayout oldLayout,
+        VkImageLayout newLayout);
+
+    void transitionGBufferAttachments(
         VkCommandBuffer commandBuffer,
         VkImageLayout oldLayout,
         VkImageLayout newLayout);

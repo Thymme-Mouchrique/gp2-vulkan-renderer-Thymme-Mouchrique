@@ -161,7 +161,7 @@ void GBuffer::createColorImages()
 
     VkCommandBuffer commandBuffer = m_CommandSystem->beginSingleTime();
 
-    transitionAttachments(
+    transitionColorAttachments(
         commandBuffer,
         VK_IMAGE_LAYOUT_UNDEFINED,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -169,7 +169,7 @@ void GBuffer::createColorImages()
     m_CommandSystem->endSingleTime(commandBuffer);
 }
 
-void GBuffer::transitionAttachments(
+void GBuffer::transitionColorAttachments(
     VkCommandBuffer commandBuffer,
     VkImageLayout oldLayout,
     VkImageLayout newLayout)
@@ -181,6 +181,30 @@ void GBuffer::transitionAttachments(
         m_Material.get(),
         m_Position.get(),
         m_HDRColor.get()
+    };
+
+    for (Image* image : images)
+    {
+        transitionImage(
+            commandBuffer,
+            image->handle(),
+            VK_IMAGE_ASPECT_COLOR_BIT,
+            oldLayout,
+            newLayout);
+    }
+}
+
+void GBuffer::transitionGBufferAttachments(
+    VkCommandBuffer commandBuffer,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout)
+{
+    Image* images[] =
+    {
+        m_Albedo.get(),
+        m_Normal.get(),
+        m_Material.get(),
+        m_Position.get()
     };
 
     for (Image* image : images)

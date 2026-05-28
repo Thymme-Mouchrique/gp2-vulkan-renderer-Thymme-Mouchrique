@@ -141,7 +141,7 @@ add_executable(${PROJECT_NAME}
 
     src/ShadowSystem.h
     src/ShadowSystem.cpp
- "src/GBuffer.h" "src/GBuffer.cpp" "src/CameraController.h" "src/CameraController.cpp" "src/IBLSystem.h" "src/IBLSystem.cpp")
+ "src/GBuffer.h" "src/GBuffer.cpp" "src/CameraController.h" "src/CameraController.cpp" "src/IBLSystem.h" "src/IBLSystem.cpp" "src/RenderPassRecorder.h" "src/RenderPassRecorder.cpp")
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${CMAKE_SOURCE_DIR}/src"

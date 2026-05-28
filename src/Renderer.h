@@ -37,7 +37,7 @@
 #include "GBuffer.h"
 #include "CameraController.h"
 #include "IBLSystem.h"
-
+#include "RenderPassRecorder.h"
 
 class Renderer final
 {
@@ -72,28 +72,13 @@ private:
     void createUniformBuffers();
     void createLightingResources();
 
-
     void createDescriptors();
     void recreateDescriptors();
 
     void createSyncObjects();
 
 private:
-    void recordCommandBuffer(
-        VkCommandBuffer commandBuffer,
-        uint32_t imageIndex);
-
-    void recordDepthPrepass(VkCommandBuffer commandBuffer);
-    void recordGeometryPass(VkCommandBuffer commandBuffer);
-    void recordLightingPass(VkCommandBuffer commandBuffer);
-    void recordToneMappingPass(VkCommandBuffer commandBuffer,uint32_t imageIndex);
-private:
     void transitionImage(VkCommandBuffer commandBuffer,VkImage image, VkImageAspectFlags aspectMask,VkImageLayout oldLayout, VkImageLayout newLayout);
-
-    void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout,VkImageLayout newLayout);
-
-    void transitionGBuffer(VkCommandBuffer commandBuffer, VkImageLayout oldLayout, VkImageLayout newLayout);
-
 private:
     void updateProjection();
     void updateUniformBuffer(uint32_t currentFrame);

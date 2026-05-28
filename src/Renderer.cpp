@@ -195,7 +195,32 @@ void Renderer::drawFrame()
 
     m_LightingSystem.update(static_cast<uint32_t>(m_CurrentFrame),m_Camera, m_ShadowSystem.lightDirection());
 
-    recordCommandBuffer(commandBuffer, imageIndex);
+    const float exposure =
+        calculateExposure(
+            m_Camera.aperture(),
+            m_Camera.shutterSpeed(),
+            m_Camera.iso()) *
+        m_ExposureMultiplier;
+
+    RenderPassRecorder::recordFrame(
+        commandBuffer,
+        imageIndex,
+        m_CurrentFrame,
+        m_SwapChain,
+        m_GBuffer,
+        m_ShadowSystem,
+        m_DepthPrepassPipeline,
+        m_ShadowPipeline,
+        m_GeometryPipeline,
+        m_LightingPipeline,
+        m_ToneMappingPipeline,
+        m_GeometryDescriptorManager,
+        m_LightingDescriptorManager,
+        m_ToneMappingDescriptorManager,
+        m_Models,
+        m_IBLFactor,
+        exposure,
+        m_DebugMode);
 
     VkSemaphoreSubmitInfo waitSemaphoreInfo{};
     waitSemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
@@ -317,6 +342,17 @@ void Renderer::updateProjection()
     m_Camera.updateProjection(
         static_cast<float>(m_SwapChain.extent().width) /
         static_cast<float>(m_SwapChain.extent().height));
+}
+
+void Renderer::updateUniformBuffer(uint32_t currentImage)
+{
+    UniformBufferObject ubo{};
+
+    ubo.model = glm::mat4(1.0f);
+    ubo.view = m_Camera.view();
+    ubo.proj = m_Camera.projection();
+
+    m_UniformBuffers[currentImage].write(&ubo, sizeof(ubo));
 }
 
 void Renderer::cleanup()
@@ -634,448 +670,6 @@ void Renderer::transitionImage(
     VkDependencyInfo dependencyInfo{};
     dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
     dependencyInfo.imageMemoryBarrierCount = 1;
-    dependencyInfo.pImageMemoryBarriers = &barrier;
-
-    vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-}
-
-void Renderer::recordCommandBuffer(
-    VkCommandBuffer commandBuffer,
-    uint32_t imageIndex)
-{
-    VkCommandBufferBeginInfo beginInfo{};
-    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-
-    if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
-    {
-        throw std::runtime_error(
-            "failed to begin recording command buffer");
-    }
-
-    recordDepthPrepass(commandBuffer);
-
-    m_ShadowSystem.recordPass(
-        commandBuffer,
-        m_ShadowPipeline,
-        m_GeometryDescriptorManager.set(m_CurrentFrame),
-        m_Models);
-
-    m_ShadowSystem.transitionToSampled(commandBuffer);
-
-    recordGeometryPass(commandBuffer);
-
-    transitionGBuffer(
-        commandBuffer,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-    recordLightingPass(commandBuffer);
-
-    transitionImage(
-        commandBuffer,
-        m_GBuffer.hdrColor().handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-    recordToneMappingPass(commandBuffer, imageIndex);
-
-    transitionImage(
-        commandBuffer,
-        m_GBuffer.hdrColor().handle(),
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    transitionGBuffer(
-        commandBuffer,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    m_ShadowSystem.transitionToAttachment(commandBuffer);
-
-    if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
-    {
-        throw std::runtime_error(
-            "failed to record command buffer");
-    }
-}
-
-void Renderer::recordDepthPrepass(VkCommandBuffer commandBuffer)
-{
-    VkClearValue clearDepth{};
-    clearDepth.depthStencil = { 1.0f, 0 };
-
-    VkRenderingAttachmentInfo depthAttachment{};
-    depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    depthAttachment.imageView = m_GBuffer.depth().view();
-    depthAttachment.imageLayout =
-        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    depthAttachment.clearValue = clearDepth;
-
-    VkRenderingInfo renderingInfo{};
-    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    renderingInfo.renderArea.offset = { 0, 0 };
-    renderingInfo.renderArea.extent = m_SwapChain.extent();
-    renderingInfo.layerCount = 1;
-    renderingInfo.colorAttachmentCount = 0;
-    renderingInfo.pColorAttachments = nullptr;
-    renderingInfo.pDepthAttachment = &depthAttachment;
-
-    vkCmdBeginRendering(commandBuffer, &renderingInfo);
-
-    VkViewport viewport{};
-    viewport.x = 0.0f;
-    viewport.y = 0.0f;
-    viewport.width = static_cast<float>(m_SwapChain.extent().width);
-    viewport.height = static_cast<float>(m_SwapChain.extent().height);
-    viewport.minDepth = 0.0f;
-    viewport.maxDepth = 1.0f;
-
-    VkRect2D scissor{};
-    scissor.offset = { 0, 0 };
-    scissor.extent = m_SwapChain.extent();
-
-    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-
-    vkCmdBindPipeline(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_DepthPrepassPipeline.handle());
-
-    VkDescriptorSet descriptorSet =
-        m_GeometryDescriptorManager.set(m_CurrentFrame);
-
-    vkCmdBindDescriptorSets(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_DepthPrepassPipeline.layout(),
-        0,
-        1,
-        &descriptorSet,
-        0,
-        nullptr);
-
-    for (const Model& model : m_Models)
-    {
-        model.draw(commandBuffer, m_DepthPrepassPipeline.layout());
-    }
-
-    vkCmdEndRendering(commandBuffer);
-}
-
-void Renderer::recordGeometryPass(VkCommandBuffer commandBuffer)
-{
-    VkClearValue clearColor{};
-    clearColor.color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-
-    VkClearValue clearDepth{};
-    clearDepth.depthStencil = { 1.0f, 0 };
-
-    VkRenderingAttachmentInfo gbufferAttachments[4]{};
-
-    Image* gBufferImages[] =
-    {
-        &m_GBuffer.albedo(),
-        &m_GBuffer.normal(),
-        &m_GBuffer.material(),
-        &m_GBuffer.position()
-    };
-
-    for (uint32_t i = 0; i < 4; ++i)
-    {
-        gbufferAttachments[i].sType =VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-        gbufferAttachments[i].imageView = gBufferImages[i]->view();
-        gbufferAttachments[i].imageLayout =VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        gbufferAttachments[i].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        gbufferAttachments[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        gbufferAttachments[i].clearValue = clearColor;
-    }
-
-    VkRenderingAttachmentInfo depthAttachment{};
-    depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    depthAttachment.imageView = m_GBuffer.depth().view();
-    depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    depthAttachment.clearValue = clearDepth;
-
-    VkRenderingInfo renderingInfo{};
-    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    renderingInfo.renderArea.offset = { 0, 0 };
-    renderingInfo.renderArea.extent = m_SwapChain.extent();
-    renderingInfo.layerCount = 1;
-    renderingInfo.colorAttachmentCount = 4;
-    renderingInfo.pColorAttachments = gbufferAttachments;
-    renderingInfo.pDepthAttachment = &depthAttachment;
-
-    vkCmdBeginRendering(commandBuffer, &renderingInfo);
-
-    vkCmdBindPipeline(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_GeometryPipeline.handle());
-
-    VkDescriptorSet descriptorSet =
-        m_GeometryDescriptorManager.set(m_CurrentFrame);
-
-    vkCmdBindDescriptorSets(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_GeometryPipeline.layout(),
-        0,
-        1,
-        &descriptorSet,
-        0,
-        nullptr);
-
-    for (const Model& model : m_Models)
-    {
-        model.draw(commandBuffer, m_GeometryPipeline.layout());
-    }
-
-    vkCmdEndRendering(commandBuffer);
-}
-
-void Renderer::recordLightingPass(VkCommandBuffer commandBuffer)
-{
-    VkClearValue clearColor{};
-    clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-
-    VkRenderingAttachmentInfo hdrAttachment{};
-    hdrAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    hdrAttachment.imageView = m_GBuffer.hdrColor().view();
-    hdrAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    hdrAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    hdrAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    hdrAttachment.clearValue = clearColor;
-
-    VkRenderingInfo renderingInfo{};
-    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    renderingInfo.renderArea.offset = { 0, 0 };
-    renderingInfo.renderArea.extent = m_SwapChain.extent();
-    renderingInfo.layerCount = 1;
-    renderingInfo.colorAttachmentCount = 1;
-    renderingInfo.pColorAttachments = &hdrAttachment;
-    renderingInfo.pDepthAttachment = nullptr;
-
-    vkCmdBeginRendering(commandBuffer, &renderingInfo);
-
-    vkCmdBindPipeline(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_LightingPipeline.handle());
-
-    VkDescriptorSet descriptorSet =
-        m_LightingDescriptorManager.set(m_CurrentFrame);
-
-    vkCmdBindDescriptorSets(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_LightingPipeline.layout(),
-        0,
-        1,
-        &descriptorSet,
-        0,
-        nullptr);
-
-    LightingPushConstants lightingPush{};
-    lightingPush.iblFactor = m_IBLFactor;
-    lightingPush.debugMode = m_DebugMode;
-
-    vkCmdPushConstants(
-        commandBuffer,
-        m_LightingPipeline.layout(),
-        VK_SHADER_STAGE_FRAGMENT_BIT,
-        0,
-        sizeof(LightingPushConstants),
-        &lightingPush);
-
-    vkCmdDraw(commandBuffer, 3, 1, 0, 0);
-
-    vkCmdEndRendering(commandBuffer);
-}
-
-void Renderer::recordToneMappingPass(
-    VkCommandBuffer commandBuffer,
-    uint32_t imageIndex)
-{
-    VkClearValue clearColor{};
-    clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-
-    transitionSwapChainImage(
-        commandBuffer,
-        imageIndex,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-    VkRenderingAttachmentInfo swapchainAttachment{};
-    swapchainAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    swapchainAttachment.imageView = m_SwapChain.imageViews()[imageIndex];
-    swapchainAttachment.imageLayout =
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    swapchainAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    swapchainAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    swapchainAttachment.clearValue = clearColor;
-
-    VkRenderingInfo renderingInfo{};
-    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    renderingInfo.renderArea.offset = { 0, 0 };
-    renderingInfo.renderArea.extent = m_SwapChain.extent();
-    renderingInfo.layerCount = 1;
-    renderingInfo.colorAttachmentCount = 1;
-    renderingInfo.pColorAttachments = &swapchainAttachment;
-    renderingInfo.pDepthAttachment = nullptr;
-
-    vkCmdBeginRendering(commandBuffer, &renderingInfo);
-
-    vkCmdBindPipeline(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_ToneMappingPipeline.handle());
-
-    VkDescriptorSet descriptorSet =
-        m_ToneMappingDescriptorManager.set(m_CurrentFrame);
-
-    vkCmdBindDescriptorSets(
-        commandBuffer,
-        VK_PIPELINE_BIND_POINT_GRAPHICS,
-        m_ToneMappingPipeline.layout(),
-        0,
-        1,
-        &descriptorSet,
-        0,
-        nullptr);
-
-    ToneMappingPushConstants pushConstants{};
-    pushConstants.exposure =
-        calculateExposure(
-            m_Camera.aperture(),
-            m_Camera.shutterSpeed(),
-            m_Camera.iso()) *
-        m_ExposureMultiplier;
-
-    pushConstants.debugMode = m_DebugMode;
-
-    vkCmdPushConstants(
-        commandBuffer,
-        m_ToneMappingPipeline.layout(),
-        VK_SHADER_STAGE_FRAGMENT_BIT,
-        0,
-        sizeof(ToneMappingPushConstants),
-        &pushConstants);
-
-    vkCmdDraw(commandBuffer, 3, 1, 0, 0);
-
-    vkCmdEndRendering(commandBuffer);
-
-    transitionSwapChainImage(
-        commandBuffer,
-        imageIndex,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-}
-
-void Renderer::transitionGBuffer(
-    VkCommandBuffer commandBuffer,
-    VkImageLayout oldLayout,
-    VkImageLayout newLayout)
-{
-    for (Image* image :
-        {
-            &m_GBuffer.albedo(),
-            &m_GBuffer.normal(),
-            &m_GBuffer.material(),
-            &m_GBuffer.position()
-        })
-    {
-        transitionImage(
-            commandBuffer,
-            image->handle(),
-            VK_IMAGE_ASPECT_COLOR_BIT,
-            oldLayout,
-            newLayout);
-    }
-}
-void Renderer::updateUniformBuffer(uint32_t currentImage)
-{
-    UniformBufferObject ubo{};
-
-    ubo.model = glm::mat4(1.0f);
-    ubo.view = m_Camera.view();
-    ubo.proj = m_Camera.projection();
-
-    m_UniformBuffers[currentImage].write(&ubo, sizeof(ubo));
-}
-
-void Renderer::transitionSwapChainImage(
-    VkCommandBuffer commandBuffer,
-    uint32_t imageIndex,
-    VkImageLayout oldLayout,
-    VkImageLayout newLayout)
-{
-    VkImageMemoryBarrier2 barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.oldLayout = oldLayout;
-    barrier.newLayout = newLayout;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = m_SwapChain.images()[imageIndex];
-
-    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    barrier.subresourceRange.baseMipLevel = 0;
-    barrier.subresourceRange.levelCount = 1;
-    barrier.subresourceRange.baseArrayLayer = 0;
-    barrier.subresourceRange.layerCount = 1;
-
-    if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
-        newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
-    {
-        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
-        barrier.srcAccessMask = VK_ACCESS_2_NONE;
-        barrier.dstStageMask =
-            VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        barrier.dstAccessMask =
-            VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    }
-    else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
-        newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR)
-    {
-        barrier.srcStageMask =
-            VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        barrier.srcAccessMask =
-            VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-        barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-        barrier.dstAccessMask = VK_ACCESS_2_NONE;
-    }
-    else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
-        newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
-    {
-        barrier.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
-        barrier.srcAccessMask = VK_ACCESS_2_NONE;
-        barrier.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    }
-    else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL &&
-        newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR)
-    {
-        barrier.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-        barrier.dstAccessMask = VK_ACCESS_2_NONE;
-    }
-    else
-    {
-        throw std::runtime_error("unsupported swapchain image transition");
-    }
-
-    VkDependencyInfo dependencyInfo{};
-    dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dependencyInfo.imageMemoryBarrierCount = 1;
-
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
