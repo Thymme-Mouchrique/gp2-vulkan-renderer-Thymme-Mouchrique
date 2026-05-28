@@ -36,6 +36,8 @@
 #include "ShadowSystem.h"
 #include "GBuffer.h"
 #include "CameraController.h"
+#include "IBLSystem.h"
+
 
 class Renderer final
 {
@@ -70,10 +72,6 @@ private:
     void createUniformBuffers();
     void createLightingResources();
 
-    void createIBLResources();
-    void createIBLPipelines();
-    void createIBLDescriptors();
-    void bakeIBL();
 
     void createDescriptors();
     void recreateDescriptors();
@@ -89,16 +87,7 @@ private:
     void recordGeometryPass(VkCommandBuffer commandBuffer);
     void recordLightingPass(VkCommandBuffer commandBuffer);
     void recordToneMappingPass(VkCommandBuffer commandBuffer,uint32_t imageIndex);
-
-    void renderEquirectangularToCubeMap();
-    void renderIrradianceMap();
-
-    void renderToCubeMap(Image& targetCubeMap, CubeMapPipeline& pipeline, CubeMapDescriptorManager& descriptorManager, uint32_t resolution);
-
 private:
-    void createDepthResources();
-    void createGBufferResources();
-
     void transitionImage(VkCommandBuffer commandBuffer,VkImage image, VkImageAspectFlags aspectMask,VkImageLayout oldLayout, VkImageLayout newLayout);
 
     void transitionSwapChainImage(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout,VkImageLayout newLayout);
@@ -134,25 +123,16 @@ private:
     LightingPipeline m_LightingPipeline;
     ToneMappingPipeline m_ToneMappingPipeline;
 
-    CubeMapPipeline m_EnvironmentCubeMapPipeline;
-    CubeMapPipeline m_IrradiancePipeline;
-
 private:
     DescriptorManager m_GeometryDescriptorManager;
     LightingDescriptorManager m_LightingDescriptorManager;
     ToneMappingDescriptorManager m_ToneMappingDescriptorManager;
 
-    CubeMapDescriptorManager m_EnvironmentCubeMapDescriptorManager;
-    CubeMapDescriptorManager m_IrradianceDescriptorManager;
-
 private:
 	GBuffer m_GBuffer;
 
 private:
-    std::unique_ptr<Texture> m_EnvironmentHDR;
-    std::unique_ptr<Image> m_EnvironmentCubeMap;
-    std::unique_ptr<Image> m_IrradianceMap;
-
+    IBLSystem m_IBLSystem;
 private:
     std::vector<Model> m_Models;
     std::vector<Texture*> m_TextureRefs;
