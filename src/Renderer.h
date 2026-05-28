@@ -113,6 +113,7 @@ private:
 
     void handleControls(float deltaTime);
     bool isKeyPressedOnce(int key);
+    void updateFpsCounter(float deltaTime);
 
     void printControls() const;
 
@@ -181,10 +182,16 @@ private:
     float m_ExposureMultiplier = 1.0f;
     float m_IBLFactor = 0.15f;
 
+private:
+//debug values
     int m_DebugMode = 0;
 
     bool m_AnimateSun = false;
     float m_SunAnimationTime = 0.0f;
 
     std::array<bool, 512> m_PreviousKeyStates{};
+
+    bool m_PrintFps = false;
+    int m_FpsFrameCounter = 0;
+    float m_FpsTimer = 0.0f;
 };

@@ -163,6 +163,7 @@ void Renderer::drawFrame()
     m_LastFrameTime = currentTime;
 
     handleControls(deltaTime);
+    updateFpsCounter(deltaTime);
 
     m_Camera.updateMouseLook(m_Window);
     m_Camera.updateMovement(m_Window, deltaTime);
@@ -1551,6 +1552,14 @@ void Renderer::handleControls(float deltaTime)
     {
         m_AnimateSun = !m_AnimateSun;
     }
+    if (isKeyPressedOnce(GLFW_KEY_F10))
+    {
+        m_PrintFps = !m_PrintFps;
+        m_FpsFrameCounter = 0;
+        m_FpsTimer = 0.0f;
+
+        std::cout << "FPS print: " << (m_PrintFps ? "enabled" : "disabled") << '\n';
+    }
 
     auto setDebugMode = [&](int mode, const char* name)
         {
@@ -1567,6 +1576,27 @@ void Renderer::handleControls(float deltaTime)
     if (isKeyPressedOnce(GLFW_KEY_F7)) setDebugMode(6, "Roughness");
     if (isKeyPressedOnce(GLFW_KEY_F8)) setDebugMode(7, "Alpha channel");
     if (isKeyPressedOnce(GLFW_KEY_F9)) setDebugMode(8, "Shadow visibility");
+}
+
+void Renderer::updateFpsCounter(float deltaTime)
+{
+    if (!m_PrintFps)
+    {
+        return;
+    }
+
+    ++m_FpsFrameCounter;
+    m_FpsTimer += deltaTime;
+
+    if (m_FpsTimer >= 1.0f)
+    {
+        const int fps = static_cast<int>(static_cast<float>(m_FpsFrameCounter) / m_FpsTimer + 0.5f);
+
+        std::cout << "FPS: " << fps << '\n';
+
+        m_FpsFrameCounter = 0;
+        m_FpsTimer = 0.0f;
+    }
 }
 
 void Renderer::printControls() const
@@ -1593,15 +1623,15 @@ void Renderer::printControls() const
     std::cout << "L        - Toggle Sun Animation\n";
 
     std::cout << "\nDebug Visualization\n";
-    std::cout << "F1 - Final Render\n";
-    std::cout << "F2 - Position Buffer\n";
-    std::cout << "F3 - Normal Buffer\n";
-    std::cout << "F4 - Albedo Buffer\n";
-    std::cout << "F5 - Material Properties\n";
-    std::cout << "F6 - Metallic Visualization\n";
-    std::cout << "F7 - Roughness Visualization\n";
-    std::cout << "F8 - Alpha Channel\n";
-    std::cout << "F9 - Shadow Visibility\n";
-
+    std::cout << "F1  - Final Render\n";
+    std::cout << "F2  - Position Buffer\n";
+    std::cout << "F3  - Normal Buffer\n";
+    std::cout << "F4  - Albedo Buffer\n";
+    std::cout << "F5  - Material Properties\n";
+    std::cout << "F6  - Metallic Visualization\n";
+    std::cout << "F7  - Roughness Visualization\n";
+    std::cout << "F8  - Alpha Channel\n";
+    std::cout << "F9  - Shadow Visibility\n";
+    std::cout << "F10 - Toggle FPS printing\n";
     std::cout << "\n===================================================\n\n";
 }
