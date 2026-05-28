@@ -47,8 +47,7 @@ Renderer::Renderer(
 
 void Renderer::initializeRenderer()
 {
-    printControls();
-
+    m_CameraController.printControls();
     createSwapChainResources();
 
     m_ShadowSystem = ShadowSystem(
@@ -166,11 +165,28 @@ void Renderer::drawFrame()
     float deltaTime = currentTime - m_LastFrameTime;
     m_LastFrameTime = currentTime;
 
-    handleControls(deltaTime);
-    updateFpsCounter(deltaTime);
+    m_CameraController.handleInput(
+        m_Window,
+        m_Camera,
+        deltaTime,
+        m_AnimateSun,
+        m_DebugMode,
+        m_ExposureMultiplier,
+        m_IBLFactor);
 
-    m_Camera.updateMouseLook(m_Window);
-    m_Camera.updateMovement(m_Window, deltaTime);
+    if (m_AnimateSun)
+    {
+        m_SunAnimationTime += deltaTime * 0.35f;
+
+        glm::vec3 direction = glm::normalize(glm::vec3(std::cos(m_SunAnimationTime) * 0.65f, -5.45f,std::sin(m_SunAnimationTime) * 0.65f));
+        m_ShadowSystem.setLightDirection(direction);
+    }
+    else
+    {
+        m_ShadowSystem.setLightDirection( glm::normalize(glm::vec3(-0.45f, -5.40f, -0.80f)));
+    }
+
+    m_CameraController.updateFpsCounter(deltaTime);
 
     updateUniformBuffer(static_cast<uint32_t>(m_CurrentFrame));
 
@@ -1289,153 +1305,4 @@ void Renderer::transitionSwapChainImage(
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-}
-
-bool Renderer::isKeyPressedOnce(int key)
-{
-    if (key < 0 || key >= static_cast<int>(m_PreviousKeyStates.size()))
-    {
-        return false;
-    }
-
-    const bool isDown =
-        glfwGetKey(m_Window.handle(), key) == GLFW_PRESS;
-
-    const bool wasDown =
-        m_PreviousKeyStates[static_cast<size_t>(key)];
-
-    m_PreviousKeyStates[static_cast<size_t>(key)] = isDown;
-
-    return isDown && !wasDown;
-}
-
-void Renderer::handleControls(float deltaTime)
-{
-    const float exposureSpeed = 1.5f;
-    const float iblSpeed = 0.5f;
-
-    // simple sun animation for demonstr.
-    if (m_AnimateSun)
-    {
-        m_SunAnimationTime += deltaTime * 0.35f;
-
-        glm::vec3 direction = glm::normalize(glm::vec3(std::cos(m_SunAnimationTime) * 0.65f, -5.45f, std::sin(m_SunAnimationTime) * 0.65f));
-
-        m_ShadowSystem.setLightDirection(direction);
-    }
-    else
-    {
-        m_ShadowSystem.setLightDirection( glm::normalize(glm::vec3(-0.45f, -5.40f, -0.80f)));
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_KP_ADD) == GLFW_PRESS)
-    {
-        m_ExposureMultiplier += exposureSpeed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_KP_SUBTRACT) == GLFW_PRESS)
-    {
-        m_ExposureMultiplier -= exposureSpeed * deltaTime;
-    }
-
-    m_ExposureMultiplier = std::clamp(m_ExposureMultiplier, 0.05f, 10.0f);
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_I) == GLFW_PRESS)
-    {
-        m_IBLFactor += iblSpeed * deltaTime;
-    }
-
-    if (glfwGetKey(m_Window.handle(), GLFW_KEY_K) == GLFW_PRESS)
-    {
-        m_IBLFactor -= iblSpeed * deltaTime;
-    }
-
-    m_IBLFactor = std::clamp(m_IBLFactor, 0.0f, 2.0f);
-
-    if (isKeyPressedOnce(GLFW_KEY_L))
-    {
-        m_AnimateSun = !m_AnimateSun;
-    }
-    if (isKeyPressedOnce(GLFW_KEY_F10))
-    {
-        m_PrintFps = !m_PrintFps;
-        m_FpsFrameCounter = 0;
-        m_FpsTimer = 0.0f;
-
-        std::cout << "FPS print: " << (m_PrintFps ? "enabled" : "disabled") << '\n';
-    }
-
-    auto setDebugMode = [&](int mode, const char* name)
-        {
-            m_DebugMode = mode;
-            std::cout << "Debug mode: " << name << '\n';
-        };
-
-    if (isKeyPressedOnce(GLFW_KEY_F1)) setDebugMode(0, "Final render");
-    if (isKeyPressedOnce(GLFW_KEY_F2)) setDebugMode(1, "Position buffer");
-    if (isKeyPressedOnce(GLFW_KEY_F3)) setDebugMode(2, "Normal buffer");
-    if (isKeyPressedOnce(GLFW_KEY_F4)) setDebugMode(3, "Albedo buffer");
-    if (isKeyPressedOnce(GLFW_KEY_F5)) setDebugMode(4, "Material properties");
-    if (isKeyPressedOnce(GLFW_KEY_F6)) setDebugMode(5, "Metallic");
-    if (isKeyPressedOnce(GLFW_KEY_F7)) setDebugMode(6, "Roughness");
-    if (isKeyPressedOnce(GLFW_KEY_F8)) setDebugMode(7, "Alpha channel");
-    if (isKeyPressedOnce(GLFW_KEY_F9)) setDebugMode(8, "Shadow visibility");
-}
-
-void Renderer::updateFpsCounter(float deltaTime)
-{
-    if (!m_PrintFps)
-    {
-        return;
-    }
-
-    ++m_FpsFrameCounter;
-    m_FpsTimer += deltaTime;
-
-    if (m_FpsTimer >= 1.0f)
-    {
-        const int fps = static_cast<int>(static_cast<float>(m_FpsFrameCounter) / m_FpsTimer + 0.5f);
-
-        std::cout << "FPS: " << fps << '\n';
-
-        m_FpsFrameCounter = 0;
-        m_FpsTimer = 0.0f;
-    }
-}
-
-void Renderer::printControls() const
-{
-    std::cout << "\n";
-    std::cout << "================ Renderer Controls ================\n";
-
-    std::cout << "\nCamera Movement\n";
-    std::cout << "W      - Move Forward\n";
-    std::cout << "S      - Move Back\n";
-    std::cout << "A      - Move Left\n";
-    std::cout << "D      - Move Right\n";
-    std::cout << "E      - Move Up\n";
-    std::cout << "Q      - Move Down\n";
-    std::cout << "SHIFT  - Hold while moving to move slower\n";
-    std::cout << "LMB    - Capture mouse / look around\n";
-    std::cout << "ESC    - Release mouse\n";
-
-    std::cout << "\nRendering Controls\n";
-    std::cout << "Numpad + - Increase Exposure\n";
-    std::cout << "Numpad - - Decrease Exposure\n";
-    std::cout << "I        - Increase IBL Factor\n";
-    std::cout << "K        - Decrease IBL Factor\n";
-    std::cout << "L        - Toggle Sun Animation\n";
-
-    std::cout << "\nDebug Visualization\n";
-    std::cout << "F1  - Final Render\n";
-    std::cout << "F2  - World position buffer\n";
-    std::cout << "F3  - Normal Buffer\n";
-    std::cout << "F4  - Albedo Buffer\n";
-    std::cout << "F5  - Material Properties\n";
-    std::cout << "F6  - Metallic Visualization\n";
-    std::cout << "F7  - Roughness Visualization\n";
-    std::cout << "F8  - Alpha Channel\n";
-    std::cout << "F9  - Shadow Visibility\n";
-    std::cout << "F10 - Toggle FPS printing\n";
-    std::cout << "\n===================================================\n\n";
 }

@@ -35,7 +35,7 @@
 #include "Window.h"
 #include "ShadowSystem.h"
 #include "GBuffer.h"
-
+#include "CameraController.h"
 
 class Renderer final
 {
@@ -115,13 +115,6 @@ private:
 
     VkFormat findDepthFormat() const;
 
-    void handleControls(float deltaTime);
-    bool isKeyPressedOnce(int key);
-    void updateFpsCounter(float deltaTime);
-
-    void printControls() const;
-
-
 private:
     Window& m_Window;
     Instance& m_Instance;
@@ -186,9 +179,5 @@ private:
     bool m_AnimateSun = false;
     float m_SunAnimationTime = 0.0f;
 
-    std::array<bool, 512> m_PreviousKeyStates{};
-
-    bool m_PrintFps = false;
-    int m_FpsFrameCounter = 0;
-    float m_FpsTimer = 0.0f;
+    CameraController m_CameraController;
 };
