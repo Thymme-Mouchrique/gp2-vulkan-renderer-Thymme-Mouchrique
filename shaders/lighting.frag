@@ -144,7 +144,7 @@ float CalculateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection)
         return 1.0;
     }
 
-    float bias = 0.0002;
+    float bias = 0.000;
     vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
     float visibility = 0.0;
 
@@ -200,8 +200,8 @@ void main()
 
     if (push.debugMode == 1)
     {
-        vec3 normalizedPosition = worldPosition * 0.01 + 0.5;
-        outColor = vec4(clamp(normalizedPosition, 0.0, 1.0), 1.0);
+        vec3 positionDebug = fract(abs(worldPosition) * 0.1);
+        outColor = vec4(positionDebug, 1.0);
         return;
     }
 

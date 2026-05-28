@@ -1624,7 +1624,7 @@ void Renderer::printControls() const
 
     std::cout << "\nDebug Visualization\n";
     std::cout << "F1  - Final Render\n";
-    std::cout << "F2  - Position Buffer\n";
+    std::cout << "F2  - World position buffer\n";
     std::cout << "F3  - Normal Buffer\n";
     std::cout << "F4  - Albedo Buffer\n";
     std::cout << "F5  - Material Properties\n";
