@@ -400,7 +400,8 @@ void Renderer::createPipelines()
         std::string(SHADER_DIR) + "/depth_prepass.vert.spv",
         std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
         false,
-        sizeof(PushConstantData));
+        sizeof(PushConstantData),
+        VK_CULL_MODE_BACK_BIT);
 
     m_ShadowPipeline = DepthPrepassPipeline(
         m_LogicalDevice,
@@ -409,7 +410,8 @@ void Renderer::createPipelines()
         std::string(SHADER_DIR) + "/shadow.vert.spv",
         std::string(SHADER_DIR) + "/shadow.frag.spv",
         true,
-        sizeof(ShadowPushConstants));
+        sizeof(ShadowPushConstants),
+        VK_CULL_MODE_NONE);
 
     m_LightingPipeline = LightingPipeline(
         m_LogicalDevice,
@@ -434,13 +436,16 @@ void Renderer::recreatePipelines()
     m_DepthPrepassPipeline.recreate(
         m_SwapChain,
         std::string(SHADER_DIR) + "/depth_prepass.vert.spv",
-        std::string(SHADER_DIR) + "/depth_prepass.frag.spv");
+        std::string(SHADER_DIR) + "/depth_prepass.frag.spv",
+        false,
+        VK_CULL_MODE_BACK_BIT);
 
     m_ShadowPipeline.recreate(
         m_SwapChain,
         std::string(SHADER_DIR) + "/shadow.vert.spv",
         std::string(SHADER_DIR) + "/shadow.frag.spv",
-        true);
+        true,
+        VK_CULL_MODE_NONE);
 
     m_LightingPipeline.recreate(
         m_SwapChain,

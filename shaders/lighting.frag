@@ -144,7 +144,7 @@ float CalculateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection)
         return 1.0;
     }
 
-    float bias = 0.0;
+    float bias = 0.0002;
     vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
     float visibility = 0.0;
 

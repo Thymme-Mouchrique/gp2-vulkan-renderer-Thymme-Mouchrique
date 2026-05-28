@@ -19,8 +19,9 @@ public:
         VkDescriptorSetLayout descriptorSetLayout,
         const std::string& vertexShaderPath,
         const std::string& fragmentShaderPath,
-        bool enableDepthBias = false,
-        uint32_t pushConstantSize = sizeof(PushConstantData));
+        bool enableDepthBias,
+        uint32_t pushConstantSize,
+        VkCullModeFlags cullMode = VK_CULL_MODE_BACK_BIT);
 
     ~DepthPrepassPipeline();
 
@@ -37,8 +38,8 @@ public:
         SwapChain& swapChain,
         const std::string& vertexShaderPath,
         const std::string& fragmentShaderPath,
-        bool enableDepthBias = false);
-
+        bool enableDepthBias,
+        VkCullModeFlags cullMode);
 private:
     void cleanup();
 
@@ -59,4 +60,6 @@ private:
 
     uint32_t m_PushConstantSize = 0;
     bool m_EnableDepthBias = false;
+
+    VkCullModeFlags m_CullMode = VK_CULL_MODE_BACK_BIT;
 };

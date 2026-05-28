@@ -17,11 +17,13 @@ DepthPrepassPipeline::DepthPrepassPipeline(
     const std::string& vertexShaderPath,
     const std::string& fragmentShaderPath,
     bool enableDepthBias,
-    uint32_t pushConstantSize)
+    uint32_t pushConstantSize,
+    VkCullModeFlags cullMode)
     : m_LogicalDevice(&logicalDevice),
     m_DescriptorSetLayout(descriptorSetLayout),
     m_EnableDepthBias(enableDepthBias),
-    m_PushConstantSize(pushConstantSize)
+    m_PushConstantSize(pushConstantSize),
+    m_CullMode(cullMode)
 {
     createGraphicsPipeline(swapChain, vertexShaderPath, fragmentShaderPath);
 }
@@ -50,6 +52,7 @@ DepthPrepassPipeline& DepthPrepassPipeline::operator=(
         m_GraphicsPipeline = other.m_GraphicsPipeline;
 		m_EnableDepthBias = other.m_EnableDepthBias;
         m_PushConstantSize = other.m_PushConstantSize;
+        m_CullMode = other.m_CullMode;
 
         other.m_LogicalDevice = nullptr;
         other.m_DescriptorSetLayout = VK_NULL_HANDLE;
@@ -57,6 +60,7 @@ DepthPrepassPipeline& DepthPrepassPipeline::operator=(
         other.m_GraphicsPipeline = VK_NULL_HANDLE;
         other.m_EnableDepthBias = false;
         other.m_PushConstantSize = 0;
+		other.m_CullMode = VK_CULL_MODE_BACK_BIT;
     }
 
     return *this;
@@ -94,9 +98,11 @@ void DepthPrepassPipeline::recreate(
     SwapChain& swapChain,
     const std::string& vertexShaderPath,
     const std::string& fragmentShaderPath,
-    bool enableDepthBias)
+    bool enableDepthBias,
+    VkCullModeFlags cullMode)
 {
     m_EnableDepthBias = enableDepthBias;
+    m_CullMode = cullMode;
 
     if (m_GraphicsPipeline != VK_NULL_HANDLE)
     {
@@ -192,11 +198,11 @@ void DepthPrepassPipeline::createGraphicsPipeline(
     rasterizer.rasterizerDiscardEnable = VK_FALSE;
     rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
     rasterizer.lineWidth = 1.0f;
-    rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
+    rasterizer.cullMode = m_CullMode;
     rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     rasterizer.depthBiasEnable = m_EnableDepthBias ? VK_TRUE : VK_FALSE;
-    rasterizer.depthBiasConstantFactor = m_EnableDepthBias ? 0.25f : 0.0f;
-    rasterizer.depthBiasSlopeFactor = m_EnableDepthBias ? 0.75f : 0.0f;
+    rasterizer.depthBiasConstantFactor = m_EnableDepthBias ? 0.05f : 0.0f;
+    rasterizer.depthBiasSlopeFactor = m_EnableDepthBias ? 1.75f : 0.0f;
     rasterizer.depthBiasClamp = 0.0f;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
