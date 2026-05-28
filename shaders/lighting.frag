@@ -146,18 +146,21 @@ float CalculateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection)
 
     float bias = 0.0003;
     vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
+    
     float visibility = 0.0;
+    float samples = 0.0;
 
-    for (int x = -1; x <= 1; ++x)
+    for (int x = -2; x <= 2; ++x)
     {
-        for (int y = -1; y <= 1; ++y)
+        for (int y = -2; y <= 2; ++y)
         {
             vec2 offset = vec2(x, y) * texelSize;
             visibility += texture(shadowMap, vec3(coords.xy + offset, coords.z - bias));
+            samples += 1.0;
         }
     }
 
-    return visibility / 9.0;
+    return visibility / samples;
 }
 
 vec3 SampleSky(ivec2 pixelCoord)

@@ -144,27 +144,24 @@ add_executable(${PROJECT_NAME}
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
-    ${CMAKE_SOURCE_DIR}/src
-    ${vma_SOURCE_DIR}/include
+    "${CMAKE_SOURCE_DIR}/src"
+    "${glfw_SOURCE_DIR}/include"
+    "${glm_SOURCE_DIR}"
+    "${tinygltf_SOURCE_DIR}"
+    "${vma_SOURCE_DIR}/include"
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     glfw
-    glm::glm
     Vulkan::Vulkan
-    tinygltf
 )
 
-# Runtime paths. These are relative to the executable working directory.
-# Do NOT put CMAKE_SOURCE_DIR, CMAKE_BINARY_DIR, or TARGET_FILE_DIR here.
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    ASSET_DIR="assets"
-    TEXTURE_DIR="textures"
-    SHADER_DIR="shaders"
+    ASSET_DIR=\"assets\"
+    TEXTURE_DIR=\"textures\"
+    SHADER_DIR=\"shaders\"
 )
 
-# Make Visual Studio launch from the executable folder.
-# This makes relative paths work when pressing Run in the IDE.
 set_target_properties(${PROJECT_NAME} PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 )
@@ -172,65 +169,82 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 set(SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(COMPILED_SHADER_DIR "${CMAKE_BINARY_DIR}/compiled_shaders")
 
-set(SHADER_INPUTS
-    "${SHADER_SOURCE_DIR}/shader.vert"
-    "${SHADER_SOURCE_DIR}/shader.frag"
+set(GEOMETRY_VERT_SHADER "${SHADER_SOURCE_DIR}/shader.vert")
+set(GEOMETRY_FRAG_SHADER "${SHADER_SOURCE_DIR}/shader.frag")
 
-    "${SHADER_SOURCE_DIR}/depth_prepass.vert"
-    "${SHADER_SOURCE_DIR}/depth_prepass.frag"
+set(DEPTH_PREPASS_VERT_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.vert")
+set(DEPTH_PREPASS_FRAG_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.frag")
 
-    "${SHADER_SOURCE_DIR}/fullscreen.vert"
-    "${SHADER_SOURCE_DIR}/lighting.frag"
-    "${SHADER_SOURCE_DIR}/tonemap.frag"
+set(FULLSCREEN_VERT_SHADER "${SHADER_SOURCE_DIR}/fullscreen.vert")
+set(LIGHTING_FRAG_SHADER "${SHADER_SOURCE_DIR}/lighting.frag")
+set(TONEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/tonemap.frag")
 
-    "${SHADER_SOURCE_DIR}/cubemap.vert"
-    "${SHADER_SOURCE_DIR}/equirect_to_cubemap.frag"
-    "${SHADER_SOURCE_DIR}/irradiance_convolution.frag"
+set(CUBEMAP_VERT_SHADER "${SHADER_SOURCE_DIR}/cubemap.vert")
+set(EQUIRECT_TO_CUBEMAP_FRAG_SHADER "${SHADER_SOURCE_DIR}/equirect_to_cubemap.frag")
+set(IRRADIANCE_CONVOLUTION_FRAG_SHADER "${SHADER_SOURCE_DIR}/irradiance_convolution.frag")
 
-    "${SHADER_SOURCE_DIR}/shadow.vert"
-    "${SHADER_SOURCE_DIR}/shadow.frag"
-)
+set(SHADOW_VERT_SHADER "${SHADER_SOURCE_DIR}/shadow.vert")
+set(SHADOW_FRAG_SHADER "${SHADER_SOURCE_DIR}/shadow.frag")
 
-set(SHADER_OUTPUTS
-    "${COMPILED_SHADER_DIR}/vert.spv"
-    "${COMPILED_SHADER_DIR}/frag.spv"
+set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/vert.spv")
+set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/frag.spv")
 
-    "${COMPILED_SHADER_DIR}/depth_prepass.vert.spv"
-    "${COMPILED_SHADER_DIR}/depth_prepass.frag.spv"
+set(DEPTH_PREPASS_VERT_SPV "${COMPILED_SHADER_DIR}/depth_prepass.vert.spv")
+set(DEPTH_PREPASS_FRAG_SPV "${COMPILED_SHADER_DIR}/depth_prepass.frag.spv")
 
-    "${COMPILED_SHADER_DIR}/fullscreen.vert.spv"
-    "${COMPILED_SHADER_DIR}/lighting.frag.spv"
-    "${COMPILED_SHADER_DIR}/tonemap.frag.spv"
+set(FULLSCREEN_VERT_SPV "${COMPILED_SHADER_DIR}/fullscreen.vert.spv")
+set(LIGHTING_FRAG_SPV "${COMPILED_SHADER_DIR}/lighting.frag.spv")
+set(TONEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/tonemap.frag.spv")
 
-    "${COMPILED_SHADER_DIR}/cubemap.vert.spv"
-    "${COMPILED_SHADER_DIR}/equirect_to_cubemap.frag.spv"
-    "${COMPILED_SHADER_DIR}/irradiance_convolution.frag.spv"
+set(CUBEMAP_VERT_SPV "${COMPILED_SHADER_DIR}/cubemap.vert.spv")
+set(EQUIRECT_TO_CUBEMAP_FRAG_SPV "${COMPILED_SHADER_DIR}/equirect_to_cubemap.frag.spv")
+set(IRRADIANCE_CONVOLUTION_FRAG_SPV "${COMPILED_SHADER_DIR}/irradiance_convolution.frag.spv")
 
-    "${COMPILED_SHADER_DIR}/shadow.vert.spv"
-    "${COMPILED_SHADER_DIR}/shadow.frag.spv"
-)
+set(SHADOW_VERT_SPV "${COMPILED_SHADER_DIR}/shadow.vert.spv")
+set(SHADOW_FRAG_SPV "${COMPILED_SHADER_DIR}/shadow.frag.spv")
 
-list(LENGTH SHADER_INPUTS SHADER_COUNT)
-math(EXPR SHADER_LAST_INDEX "${SHADER_COUNT} - 1")
-
-foreach(INDEX RANGE ${SHADER_LAST_INDEX})
-    list(GET SHADER_INPUTS ${INDEX} SHADER_INPUT)
-    list(GET SHADER_OUTPUTS ${INDEX} SHADER_OUTPUT)
-
-    get_filename_component(SHADER_NAME "${SHADER_INPUT}" NAME)
-
+function(compile_shader INPUT OUTPUT COMMENT_TEXT)
     add_custom_command(
-        OUTPUT "${SHADER_OUTPUT}"
+        OUTPUT "${OUTPUT}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${COMPILED_SHADER_DIR}"
-        COMMAND ${GLSLC} "${SHADER_INPUT}" -o "${SHADER_OUTPUT}"
-        DEPENDS "${SHADER_INPUT}"
-        COMMENT "Compiling ${SHADER_NAME}"
+        COMMAND ${GLSLC} "${INPUT}" -o "${OUTPUT}"
+        DEPENDS "${INPUT}"
+        COMMENT "${COMMENT_TEXT}"
         VERBATIM
     )
-endforeach()
+endfunction()
+
+compile_shader("${GEOMETRY_VERT_SHADER}" "${GEOMETRY_VERT_SPV}" "Compiling geometry vertex shader")
+compile_shader("${GEOMETRY_FRAG_SHADER}" "${GEOMETRY_FRAG_SPV}" "Compiling geometry fragment shader")
+
+compile_shader("${DEPTH_PREPASS_VERT_SHADER}" "${DEPTH_PREPASS_VERT_SPV}" "Compiling depth prepass vertex shader")
+compile_shader("${DEPTH_PREPASS_FRAG_SHADER}" "${DEPTH_PREPASS_FRAG_SPV}" "Compiling depth prepass fragment shader")
+
+compile_shader("${FULLSCREEN_VERT_SHADER}" "${FULLSCREEN_VERT_SPV}" "Compiling fullscreen vertex shader")
+compile_shader("${LIGHTING_FRAG_SHADER}" "${LIGHTING_FRAG_SPV}" "Compiling lighting fragment shader")
+compile_shader("${TONEMAP_FRAG_SHADER}" "${TONEMAP_FRAG_SPV}" "Compiling tonemap fragment shader")
+
+compile_shader("${CUBEMAP_VERT_SHADER}" "${CUBEMAP_VERT_SPV}" "Compiling cubemap vertex shader")
+compile_shader("${EQUIRECT_TO_CUBEMAP_FRAG_SHADER}" "${EQUIRECT_TO_CUBEMAP_FRAG_SPV}" "Compiling equirectangular to cubemap fragment shader")
+compile_shader("${IRRADIANCE_CONVOLUTION_FRAG_SHADER}" "${IRRADIANCE_CONVOLUTION_FRAG_SPV}" "Compiling irradiance convolution fragment shader")
+
+compile_shader("${SHADOW_VERT_SHADER}" "${SHADOW_VERT_SPV}" "Compiling shadow vertex shader")
+compile_shader("${SHADOW_FRAG_SHADER}" "${SHADOW_FRAG_SPV}" "Compiling shadow fragment shader")
 
 add_custom_target(compile_shaders ALL
-    DEPENDS ${SHADER_OUTPUTS}
+    DEPENDS
+        "${GEOMETRY_VERT_SPV}"
+        "${GEOMETRY_FRAG_SPV}"
+        "${DEPTH_PREPASS_VERT_SPV}"
+        "${DEPTH_PREPASS_FRAG_SPV}"
+        "${FULLSCREEN_VERT_SPV}"
+        "${LIGHTING_FRAG_SPV}"
+        "${TONEMAP_FRAG_SPV}"
+        "${CUBEMAP_VERT_SPV}"
+        "${EQUIRECT_TO_CUBEMAP_FRAG_SPV}"
+        "${IRRADIANCE_CONVOLUTION_FRAG_SPV}"
+        "${SHADOW_VERT_SPV}"
+        "${SHADOW_FRAG_SPV}"
 )
 
 add_dependencies(${PROJECT_NAME} compile_shaders)
@@ -238,59 +252,23 @@ add_dependencies(${PROJECT_NAME} compile_shaders)
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/vert.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GEOMETRY_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GEOMETRY_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/frag.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DEPTH_PREPASS_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DEPTH_PREPASS_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/depth_prepass.vert.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FULLSCREEN_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/fullscreen.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${LIGHTING_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/lighting.frag.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TONEMAP_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/tonemap.frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/depth_prepass.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.frag.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CUBEMAP_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/cubemap.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EQUIRECT_TO_CUBEMAP_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/equirect_to_cubemap.frag.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${IRRADIANCE_CONVOLUTION_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/irradiance_convolution.frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/fullscreen.vert.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/fullscreen.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SHADOW_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SHADOW_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/lighting.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/lighting.frag.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/tonemap.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/tonemap.frag.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/cubemap.vert.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/cubemap.vert.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/equirect_to_cubemap.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/equirect_to_cubemap.frag.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/irradiance_convolution.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/irradiance_convolution.frag.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/shadow.vert.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${COMPILED_SHADER_DIR}/shadow.frag.spv"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.frag.spv"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/assets"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/textures"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/textures" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
 )
