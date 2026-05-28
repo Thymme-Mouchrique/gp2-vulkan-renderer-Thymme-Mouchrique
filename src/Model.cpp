@@ -476,9 +476,15 @@ void Model::loadFromGltf(
             {
                 const tinygltf::Material& material = gltfModel.materials[primitive.material];
 
-                out.alphaMasked = material.alphaMode == "MASK";
+                out.alphaMasked = material.alphaMode == "MASK" || material.alphaMode == "BLEND";
 
                 out.alphaCutoff = static_cast<float>(material.alphaCutoff);
+
+                if (material.alphaMode == "BLEND")
+                {
+                    out.alphaCutoff = 0.5f;
+                }
+
             }
 
             m_Primitives.push_back(std::move(out));

@@ -461,8 +461,7 @@ void Renderer::loadScene()
         m_CommandSystem,
         m_Allocator,
         std::string(ASSET_DIR) + "/Sponza/glTF/Sponza.gltf");
-
-    //std::string(ASSET_DIR) + "/3DProj/1GD29_Mouchrique_Thymme_Retake.gltf");
+        //std::string(ASSET_DIR) + "/3DProj/1GD29_Mouchrique_Thymme_Retake.gltf");
 }
 
 void Renderer::collectTextureReferences()
@@ -1168,7 +1167,7 @@ void Renderer::recordDepthPrepass(VkCommandBuffer commandBuffer)
 void Renderer::recordGeometryPass(VkCommandBuffer commandBuffer)
 {
     VkClearValue clearColor{};
-    clearColor.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
+    clearColor.color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
 
     VkClearValue clearDepth{};
     clearDepth.depthStencil = { 1.0f, 0 };

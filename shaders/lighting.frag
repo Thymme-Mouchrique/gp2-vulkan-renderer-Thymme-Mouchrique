@@ -168,7 +168,7 @@ float CalculateShadow(
         return 1.0;
     }
 
-    float bias = 0.0;
+    float bias = 0;
 
     vec2 texelSize =
         1.0 / vec2(textureSize(shadowMap, 0));
@@ -222,11 +222,10 @@ void main()
 
     vec4 material = texelFetch(gMaterial, pixelCoord, 0);
 
-    vec3 worldPosition =texelFetch(gPosition, pixelCoord, 0).xyz;
+    vec4 positionSample = texelFetch(gPosition, pixelCoord, 0);
+    vec3 worldPosition = positionSample.xyz;
 
-    bool hasGeometry =
-        length(worldPosition) > 0.001 &&
-        length(encodedNormal) > 0.001;
+    bool hasGeometry = positionSample.a > 0.5;
 
     if (!hasGeometry)
     {
