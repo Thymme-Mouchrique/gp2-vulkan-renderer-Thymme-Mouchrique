@@ -12,6 +12,9 @@ struct UniformBufferObject
 struct ToneMappingPushConstants
 {
     float exposure = 1.0f;
+    int debugMode;
+    int padding0;
+    int padding1;
 };
 
 struct PushConstantData

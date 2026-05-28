@@ -5,6 +5,9 @@ layout(binding = 0) uniform sampler2D hdrImage;
 layout(push_constant) uniform PushConstants
 {
     float exposure;
+    int debugMode;
+    int padding0;
+    int padding1;
 } pushConstants;
 
 layout(location = 0) in vec2 fragUV;
@@ -18,25 +21,23 @@ vec3 ACESFilm(vec3 x)
     float d = 0.59;
     float e = 0.14;
 
-    return clamp(
-        (x * (a * x + b)) /
-        (x * (c * x + d) + e),
-        0.0,
-        1.0);
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
 void main()
 {
-    vec3 hdrColor =
-        texture(hdrImage, fragUV).rgb;
+    vec3 hdrColor = texture(hdrImage, fragUV).rgb;
 
-    // actual camera exposure
+    if (pushConstants.debugMode != 0)
+    {
+        outColor = vec4(hdrColor, 1.0);
+        return;
+    }
+
     hdrColor *= pushConstants.exposure;
 
-    // ACES tonemap
     vec3 mapped = ACESFilm(hdrColor);
-
-    // gamma correction
+    
     mapped = pow(mapped, vec3(1.0 / 2.2));
 
     outColor = vec4(mapped, 1.0);

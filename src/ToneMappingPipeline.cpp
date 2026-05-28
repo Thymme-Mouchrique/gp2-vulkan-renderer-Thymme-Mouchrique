@@ -1,9 +1,10 @@
 #include "ToneMappingPipeline.h"
+#include "RendererTypes.h"
+
 #include <array>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
-
 ToneMappingPipeline::ToneMappingPipeline(
     LogicalDevice& logicalDevice,
     SwapChain& swapChain,
@@ -212,7 +213,7 @@ void ToneMappingPipeline::createGraphicsPipeline(
     VkPushConstantRange pushConstantRange{};
     pushConstantRange.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     pushConstantRange.offset = 0;
-    pushConstantRange.size = sizeof(float);
+    pushConstantRange.size = sizeof(ToneMappingPushConstants);
 
     pipelineLayoutInfo.pushConstantRangeCount = 1;
     pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;

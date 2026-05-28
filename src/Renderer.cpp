@@ -1358,6 +1358,8 @@ void Renderer::recordToneMappingPass(
             m_Camera.iso()) *
         m_ExposureMultiplier;
 
+    pushConstants.debugMode = m_DebugMode;
+
     vkCmdPushConstants(
         commandBuffer,
         m_ToneMappingPipeline.layout(),
