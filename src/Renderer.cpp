@@ -566,8 +566,8 @@ void Renderer::createIBLResources()
         m_Allocator,
         m_PhysicalDevice,
         m_LogicalDevice,
-        512,
-        512,
+        ENVIRONMENT_CUBEMAP_SIZE,
+        ENVIRONMENT_CUBEMAP_SIZE,
         VK_FORMAT_R32G32B32A32_SFLOAT,
         VK_IMAGE_TILING_OPTIMAL,
         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
@@ -909,7 +909,7 @@ void Renderer::renderEquirectangularToCubeMap()
         *m_EnvironmentCubeMap,
         m_EnvironmentCubeMapPipeline,
         m_EnvironmentCubeMapDescriptorManager,
-        512);
+        ENVIRONMENT_CUBEMAP_SIZE);
 }
 
 void Renderer::renderIrradianceMap()
@@ -918,7 +918,7 @@ void Renderer::renderIrradianceMap()
         *m_IrradianceMap,
         m_IrradiancePipeline,
         m_IrradianceDescriptorManager,
-        64);
+        IRRADIANCE_CUBEMAP_SIZE);
 }
 
 void Renderer::renderToCubeMap(

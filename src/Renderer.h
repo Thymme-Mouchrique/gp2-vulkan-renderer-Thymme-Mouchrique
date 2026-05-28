@@ -51,6 +51,8 @@ public:
 
 private:
     static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+    static constexpr uint32_t ENVIRONMENT_CUBEMAP_SIZE = 2048;
+    static constexpr uint32_t IRRADIANCE_CUBEMAP_SIZE = 64;
 private:
     void initializeRenderer();
     void createSwapChainResources();

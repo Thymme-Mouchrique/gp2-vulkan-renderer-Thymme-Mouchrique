@@ -227,7 +227,7 @@ void ShadowSystem::updateLightMatrix(const std::vector<Model>& models)
         }
     }
 
-    constexpr float padding = 10.0f;
+    constexpr float padding = 3.0f;
 
     const glm::mat4 lightProjection =
         glm::orthoRH_ZO(
