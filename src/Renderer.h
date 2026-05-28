@@ -181,7 +181,7 @@ private:
     uint32_t m_CurrentFrame = 0;
     float m_LastFrameTime = 0.0f;
 
-    float m_ExposureMultiplier = 1.0f;
+    float m_ExposureMultiplier = 0.85f;
     float m_IBLFactor = 0.15f;
 
 private:
