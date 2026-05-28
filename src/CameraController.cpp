@@ -77,7 +77,7 @@ void CameraController::handleInput(
         iblFactor -= iblSpeed * deltaTime;
     }
 
-    iblFactor = std::clamp(iblFactor, 0.0f, 2.0f);
+    iblFactor = std::clamp(iblFactor, 0.05f, 2.0f);
 
     if (isKeyPressedOnce(window, GLFW_KEY_L))
     {
