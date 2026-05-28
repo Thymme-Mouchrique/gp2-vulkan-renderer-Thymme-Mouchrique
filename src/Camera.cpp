@@ -96,35 +96,39 @@ void Camera::updateMovement(Window& window, float deltaTime)
 
 void Camera::updateMouseLook(Window& window)
 {
-    if (glfwGetInputMode(window.handle(), GLFW_CURSOR) == GLFW_CURSOR_DISABLED)
+    if (glfwGetInputMode(window.handle(), GLFW_CURSOR) != GLFW_CURSOR_DISABLED)
     {
-        double mouseX = 0.0;
-        double mouseY = 0.0;
+        m_FirstMouse = true;
+        return;
+    }
 
-        glfwGetCursorPos(window.handle(), &mouseX, &mouseY);
+    double mouseX = 0.0;
+    double mouseY = 0.0;
 
-        if (m_FirstMouse)
-        {
-            m_LastMouseX = mouseX;
-            m_LastMouseY = mouseY;
-            m_FirstMouse = false;
-        }
+    glfwGetCursorPos(window.handle(), &mouseX, &mouseY);
 
-        float offsetX = static_cast<float>(mouseX - m_LastMouseX);
-        float offsetY = static_cast<float>(m_LastMouseY - mouseY);
-
+    if (m_FirstMouse)
+    {
         m_LastMouseX = mouseX;
         m_LastMouseY = mouseY;
-
-        const float sensitivity = 0.0025f;
-
-        m_Yaw += offsetX * sensitivity;
-        m_Pitch += offsetY * sensitivity;
-
-        const float limit = 1.55f;
-
-        m_Pitch = std::clamp(m_Pitch, -limit, limit);
+        m_FirstMouse = false;
     }
+
+    float offsetX = static_cast<float>(mouseX - m_LastMouseX);
+    float offsetY = static_cast<float>(m_LastMouseY - mouseY);
+
+    m_LastMouseX = mouseX;
+    m_LastMouseY = mouseY;
+
+    const float sensitivity = 0.0025f;
+
+    m_Yaw += offsetX * sensitivity;
+    m_Pitch += offsetY * sensitivity;
+
+    const float limit = 1.55f;
+
+    m_Pitch = std::clamp(m_Pitch, -limit, limit);
+    
 }
 
 void Camera::updateScroll(float scroll)
