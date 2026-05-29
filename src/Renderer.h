@@ -11,6 +11,8 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+
+#include "Instance.h"
 #include "SwapChain.h"
 #include "CommandSystem.h"
 #include "VulkanAllocator.h"

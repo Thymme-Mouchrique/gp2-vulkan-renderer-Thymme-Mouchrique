@@ -181,8 +181,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 set(SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(COMPILED_SHADER_DIR "${CMAKE_BINARY_DIR}/compiled_shaders")
 
-set(GBUFFER_VERT_SHADER "${SHADER_SOURCE_DIR}/gbuffer.vert")
-set(GBUFFER_FRAG_SHADER "${SHADER_SOURCE_DIR}/gbuffer.frag")
+set(GEOMETRY_VERT_SHADER "${SHADER_SOURCE_DIR}/gbuffer.vert")
+set(GEOMETRY_FRAG_SHADER "${SHADER_SOURCE_DIR}/gbuffer.frag")
 
 set(DEPTH_PREPASS_VERT_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.vert")
 set(DEPTH_PREPASS_FRAG_SHADER "${SHADER_SOURCE_DIR}/depth_prepass.frag")
@@ -198,8 +198,8 @@ set(IRRADIANCE_CONVOLUTION_FRAG_SHADER "${SHADER_SOURCE_DIR}/irradiance_convolut
 set(SHADOW_VERT_SHADER "${SHADER_SOURCE_DIR}/shadow.vert")
 set(SHADOW_FRAG_SHADER "${SHADER_SOURCE_DIR}/shadow.frag")
 
-set(GBUFFER_VERT_SPV "${COMPILED_SHADER_DIR}/gbuffer.vert.spv")
-set(GBUFFER_FRAG_SPV "${COMPILED_SHADER_DIR}/gbuffer.frag.spv")
+set(GEOMETRY_VERT_SPV "${COMPILED_SHADER_DIR}/gbuffer.vert.spv")
+set(GEOMETRY_FRAG_SPV "${COMPILED_SHADER_DIR}/gbuffer.frag.spv")
 
 set(DEPTH_PREPASS_VERT_SPV "${COMPILED_SHADER_DIR}/depth_prepass.vert.spv")
 set(DEPTH_PREPASS_FRAG_SPV "${COMPILED_SHADER_DIR}/depth_prepass.frag.spv")
@@ -226,8 +226,8 @@ function(compile_shader INPUT OUTPUT COMMENT_TEXT)
     )
 endfunction()
 
-compile_shader("${GBUFFER_VERT_SHADER}" "${GBUFFER_VERT_SPV}" "Compiling G-buffer vertex shader")
-compile_shader("${GBUFFER_FRAG_SHADER}" "${GBUFFER_FRAG_SPV}" "Compiling G-buffer fragment shader")
+compile_shader("${GEOMETRY_VERT_SHADER}" "${GEOMETRY_VERT_SPV}" "Compiling G-buffer vertex shader")
+compile_shader("${GEOMETRY_FRAG_SHADER}" "${GEOMETRY_FRAG_SPV}" "Compiling G-buffer fragment shader")
 
 compile_shader("${DEPTH_PREPASS_VERT_SHADER}" "${DEPTH_PREPASS_VERT_SPV}" "Compiling depth prepass vertex shader")
 compile_shader("${DEPTH_PREPASS_FRAG_SHADER}" "${DEPTH_PREPASS_FRAG_SPV}" "Compiling depth prepass fragment shader")
@@ -245,8 +245,8 @@ compile_shader("${SHADOW_FRAG_SHADER}" "${SHADOW_FRAG_SPV}" "Compiling shadow fr
 
 add_custom_target(compile_shaders ALL
     DEPENDS
-        "${GBUFFER_VERT_SPV}"
-        "${GBUFFER_FRAG_SPV}"
+        "${GEOMETRY_VERT_SPV}"
+        "${GEOMETRY_FRAG_SPV}"
         "${DEPTH_PREPASS_VERT_SPV}"
         "${DEPTH_PREPASS_FRAG_SPV}"
         "${FULLSCREEN_VERT_SPV}"
@@ -264,8 +264,8 @@ add_dependencies(${PROJECT_NAME} compile_shaders)
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GBUFFER_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/gbuffer.vert.spv"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GBUFFER_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/gbuffer.frag.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GEOMETRY_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/gbuffer.vert.spv"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GEOMETRY_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/gbuffer.frag.spv"
 
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DEPTH_PREPASS_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.vert.spv"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DEPTH_PREPASS_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/depth_prepass.frag.spv"

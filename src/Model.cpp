@@ -217,13 +217,14 @@ void Model::loadFromGltf(
     }
 
     const std::string directory = getDirectory(gltfPath);
-
+    
+    // default texture
     m_Textures.push_back(std::make_unique<Texture>(
         physicalDevice,
         logicalDevice,
         commandSystem,
         allocator,
-        std::string(TEXTURE_DIR) + "/texture.jpg",
+        joinPath(directory, "white.png"),
         VK_FORMAT_R8G8B8A8_SRGB));
 
     m_TextureRefs.push_back(m_Textures.back().get());
