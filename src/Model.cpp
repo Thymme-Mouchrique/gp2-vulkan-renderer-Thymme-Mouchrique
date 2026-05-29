@@ -20,8 +20,6 @@
 
 namespace
 {
-
-
     VkFormat getTextureFormatForGltfTexture(
         const tinygltf::Model& gltfModel,
         int textureIndex)

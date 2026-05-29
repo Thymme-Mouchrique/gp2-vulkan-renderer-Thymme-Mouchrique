@@ -460,8 +460,8 @@ void Renderer::recreatePipelines()
 {
     m_GeometryPipeline.recreate(
         m_SwapChain,
-        std::string(SHADER_DIR) + "/vert.spv",
-        std::string(SHADER_DIR) + "/frag.spv");
+        std::string(SHADER_DIR) + "/gbuffer.vert.spv",
+        std::string(SHADER_DIR) + "/gbuffer.frag.spv");
 
     m_DepthPrepassPipeline.recreate(
         m_SwapChain,
