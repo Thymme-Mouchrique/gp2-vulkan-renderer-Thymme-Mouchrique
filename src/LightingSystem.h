@@ -10,14 +10,20 @@
 
 struct PointLight
 {
-    glm::vec4 position;
-    glm::vec4 color;
+    glm::vec3 position;
+    float intensityCandela;
+
+    glm::vec3 color;
+    float radiusMeters;
 };
 
 struct DirectionalLight
 {
-    glm::vec4 direction;
-    glm::vec4 color;
+    glm::vec3 direction;
+    float illuminanceLux;
+
+    glm::vec3 color;
+    float padding;
 };
 
 struct LightBufferObject

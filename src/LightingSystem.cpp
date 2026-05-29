@@ -53,12 +53,17 @@ void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& d
     LightBufferObject lightBuffer{};
 
     lightBuffer.lightCount = 1;
-    lightBuffer.lights[0].position = glm::vec4(9.0f, 2.0f, 0.0f, 1.0f);
-    lightBuffer.lights[0].color = glm::vec4(20.0f, 14.0f, 8.0f, 1.0f);
+
+    lightBuffer.lights[0].position = glm::vec3(9.0f, 2.0f, 0.0f);
+    lightBuffer.lights[0].intensityCandela = 50.0f;
+    lightBuffer.lights[0].color = glm::vec3(1.0f, 0.7f, 0.4f);
+    lightBuffer.lights[0].radiusMeters = 25.0f;
 
     lightBuffer.useDirectionalLight = 1;
-    lightBuffer.directionalLight.direction = glm::vec4(glm::normalize(directionalLightDirection), 0.0f);
-    lightBuffer.directionalLight.color = glm::vec4(18.0f, 16.5f, 14.0f, 1.0f);
+    lightBuffer.directionalLight.direction = glm::normalize(directionalLightDirection);
+    lightBuffer.directionalLight.illuminanceLux = 25.0f;
+    lightBuffer.directionalLight.color = glm::vec3(1.0f, 0.92f, 0.78f);
+    lightBuffer.directionalLight.padding = 0.0f;
 
     m_LightBuffers[currentFrame].write(&lightBuffer, sizeof(lightBuffer));
 }

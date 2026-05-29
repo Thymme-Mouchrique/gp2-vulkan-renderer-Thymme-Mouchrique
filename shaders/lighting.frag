@@ -7,14 +7,20 @@ layout(binding = 3) uniform sampler2D gPosition;
 
 struct PointLight
 {
-    vec4 position;
-    vec4 color;
+    vec3 position;
+    float intensityCandela;
+
+    vec3 color;
+    float radiusMeters;
 };
 
 struct DirectionalLight
 {
-    vec4 direction;
-    vec4 color;
+    vec3 direction;
+    float illuminanceLux;
+
+    vec3 color;
+    float padding;
 };
 
 layout(std430, binding = 4) readonly buffer LightBuffer
@@ -77,8 +83,10 @@ float DistributionGGX(vec3 normal, vec3 halfway, float roughness)
     float a2 = a * a;
     float nDotH = max(dot(normal, halfway), 0.0);
     float nDotH2 = nDotH * nDotH;
+
     float denominator = nDotH2 * (a2 - 1.0) + 1.0;
     denominator = PI * denominator * denominator;
+
     return a2 / max(denominator, 0.0001);
 }
 
@@ -86,6 +94,7 @@ float GeometrySchlickGGX(float nDotV, float roughness)
 {
     float r = roughness + 1.0;
     float k = (r * r) / 8.0;
+
     float denominator = nDotV * (1.0 - k) + k;
     return nDotV / max(denominator, 0.0001);
 }
@@ -94,8 +103,10 @@ float GeometrySmith(vec3 normal, vec3 viewDirection, vec3 lightDirection, float 
 {
     float nDotV = max(dot(normal, viewDirection), 0.0);
     float nDotL = max(dot(normal, lightDirection), 0.0);
+
     float ggxView = GeometrySchlickGGX(nDotV, roughness);
     float ggxLight = GeometrySchlickGGX(nDotL, roughness);
+
     return ggxView * ggxLight;
 }
 
@@ -104,8 +115,18 @@ vec3 FresnelSchlick(float cosTheta, vec3 f0)
     return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
-vec3 CalculateBRDF(vec3 albedo, vec3 normal, vec3 viewDirection, vec3 lightDirection, vec3 radiance, float metallic, float roughness)
+vec3 CalculateBRDF(
+    vec3 albedo,
+    vec3 normal,
+    vec3 viewDirection,
+    vec3 lightDirection,
+    vec3 radiance,
+    float metallic,
+    float roughness)
 {
+    roughness = clamp(roughness, 0.04, 1.0);
+    metallic = clamp(metallic, 0.0, 1.0);
+
     vec3 halfway = normalize(viewDirection + lightDirection);
 
     vec3 f0 = vec3(0.04);
@@ -116,7 +137,12 @@ vec3 CalculateBRDF(vec3 albedo, vec3 normal, vec3 viewDirection, vec3 lightDirec
     vec3 fresnel = FresnelSchlick(max(dot(halfway, viewDirection), 0.0), f0);
 
     vec3 numerator = ndf * geometry * fresnel;
-    float denominator = 4.0 * max(dot(normal, viewDirection), 0.0) * max(dot(normal, lightDirection), 0.0);
+
+    float denominator =
+        4.0 *
+        max(dot(normal, viewDirection), 0.0) *
+        max(dot(normal, lightDirection), 0.0);
+
     vec3 specular = numerator / max(denominator, 0.0001);
 
     vec3 kS = fresnel;
@@ -139,14 +165,17 @@ float CalculateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection)
 
     vec3 coords = WorldToShadowCoords(worldPosition);
 
-    if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0 || coords.z < 0.0 || coords.z > 1.0)
+    if (
+        coords.x < 0.0 || coords.x > 1.0 ||
+        coords.y < 0.0 || coords.y > 1.0 ||
+        coords.z < 0.0 || coords.z > 1.0)
     {
         return 1.0;
     }
 
     float bias = 0.0003;
     vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
-    
+
     float visibility = 0.0;
     float samples = 0.0;
 
@@ -198,8 +227,9 @@ void main()
     }
 
     vec3 normal = normalize(encodedNormal * 2.0 - 1.0);
-    float metallic = material.r;
-    float roughness = material.g;
+
+    float metallic = clamp(material.r, 0.0, 1.0);
+    float roughness = clamp(material.g, 0.04, 1.0);
 
     if (push.debugMode == 1)
     {
@@ -252,10 +282,13 @@ void main()
             return;
         }
 
-        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction.xyz);
+        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction);
         vec3 coords = WorldToShadowCoords(worldPosition);
 
-        if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0 || coords.z < 0.0 || coords.z > 1.0)
+        if (
+            coords.x < 0.0 || coords.x > 1.0 ||
+            coords.y < 0.0 || coords.y > 1.0 ||
+            coords.z < 0.0 || coords.z > 1.0)
         {
             outColor = vec4(1.0, 0.0, 1.0, 1.0);
             return;
@@ -279,8 +312,11 @@ void main()
 
     if (lightBuffer.useDirectionalLight == 1)
     {
-        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction.xyz);
-        vec3 radiance = lightBuffer.directionalLight.color.rgb;
+        vec3 lightDirection = normalize(-lightBuffer.directionalLight.direction);
+
+        vec3 radiance =
+            lightBuffer.directionalLight.color *
+            max(lightBuffer.directionalLight.illuminanceLux, 0.0);
 
         vec3 directionalLighting = CalculateBRDF(
             albedo,
@@ -299,12 +335,24 @@ void main()
 
     for (int i = 0; i < count; ++i)
     {
-        vec3 lightPosition = lightBuffer.lights[i].position.xyz;
-        vec3 lightColor = lightBuffer.lights[i].color.rgb;
-        vec3 lightDirection = normalize(lightPosition - worldPosition);
-        float distance = length(lightPosition - worldPosition);
-        float attenuation = 1.0 / max(distance * distance, 0.01);
-        vec3 radiance = lightColor * attenuation;
+        vec3 toLight = lightBuffer.lights[i].position - worldPosition;
+
+        float distanceSq = max(dot(toLight, toLight), 0.0001);
+        float distance = sqrt(distanceSq);
+        vec3 lightDirection = toLight / distance;
+
+        vec3 radiance =
+            lightBuffer.lights[i].color *
+            max(lightBuffer.lights[i].intensityCandela, 0.0) /
+            distanceSq;
+
+        float radius = lightBuffer.lights[i].radiusMeters;
+
+        if (radius > 0.0)
+        {
+            float rangeAttenuation = 1.0 - smoothstep(radius * 0.8, radius, distance);
+            radiance *= rangeAttenuation;
+        }
 
         finalLighting += CalculateBRDF(
             albedo,
