@@ -251,6 +251,15 @@ void CameraController::startCinematic()
         4.0f
         });
 
+    // start pos
+    m_CinematicPath.push_back({
+        glm::vec3(-10.367f, 1.31f, 0.0f),
+        glm::radians(-0.14324f),
+        glm::radians(0.716017f),
+        60.0f,
+        5.0f
+        });
+
     std::cout << "Cinematic camera: started\n";
 }
 

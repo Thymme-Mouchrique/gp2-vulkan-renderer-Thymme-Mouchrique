@@ -133,7 +133,7 @@ private:
     float m_LastFrameTime = 0.0f;
 
     float m_ExposureMultiplier = 0.85f;
-    float m_IBLFactor = 0.15f;
+    float m_IBLFactor = 0.10f;
 
 private:
 //debug values

@@ -82,6 +82,14 @@ LogicalDevice::LogicalDevice(
     {
         throw std::runtime_error("selected GPU does not support synchronization2");
     }
+    if (!availableVulkan13Features.dynamicRendering)
+    {
+        throw std::runtime_error("selected GPU does not support dynamic rendering");
+    }
+    if (!availableFeatures.features.samplerAnisotropy)
+    {
+        throw std::runtime_error("selected GPU does not support sampler anisotropy");
+    }
 
     VkPhysicalDeviceVulkan13Features vulkan13Features{};
     vulkan13Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
@@ -90,6 +98,7 @@ LogicalDevice::LogicalDevice(
 
     VkPhysicalDeviceFeatures2 enabledFeatures{};
     enabledFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    enabledFeatures.features.samplerAnisotropy = VK_TRUE;
     enabledFeatures.pNext = &vulkan13Features;
 
     VkDeviceCreateInfo createInfo{};

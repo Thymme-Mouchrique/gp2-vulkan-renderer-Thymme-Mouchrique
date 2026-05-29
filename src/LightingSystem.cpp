@@ -61,7 +61,7 @@ void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& d
 
     lightBuffer.useDirectionalLight = 1;
     lightBuffer.directionalLight.direction = glm::normalize(directionalLightDirection);
-    lightBuffer.directionalLight.illuminanceLux = 25.0f;
+    lightBuffer.directionalLight.illuminanceLux = 50.0f;
     lightBuffer.directionalLight.color = glm::vec3(1.0f, 0.92f, 0.78f);
     lightBuffer.directionalLight.padding = 0.0f;
 
