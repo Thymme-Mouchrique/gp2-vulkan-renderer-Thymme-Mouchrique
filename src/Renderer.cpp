@@ -420,8 +420,8 @@ void Renderer::createPipelines()
     m_GeometryPipeline = Pipeline(
         m_LogicalDevice,
         m_SwapChain,
-        std::string(SHADER_DIR) + "/vert.spv",
-        std::string(SHADER_DIR) + "/frag.spv");
+        std::string(SHADER_DIR) + "/gbuffer.vert.spv",
+        std::string(SHADER_DIR) + "/gbuffer.frag.spv");
 
     m_DepthPrepassPipeline = DepthPrepassPipeline(
         m_LogicalDevice,

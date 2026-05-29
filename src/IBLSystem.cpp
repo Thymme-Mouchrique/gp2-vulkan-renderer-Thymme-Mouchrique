@@ -101,7 +101,7 @@ void IBLSystem::createResources()
         *m_LogicalDevice,
         *m_CommandSystem,
         *m_Allocator,
-        std::string(TEXTURE_DIR) + "/hdr/circus_arena_4k.hdr");
+        std::string(TEXTURE_DIR) + "/circus_arena_4k.hdr");
 
     m_EnvironmentCubeMap = std::make_unique<Image>(
         *m_Allocator,

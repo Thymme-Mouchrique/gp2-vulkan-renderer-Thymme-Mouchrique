@@ -11,34 +11,32 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include "SwapChain.h"
+#include "CommandSystem.h"
+#include "VulkanAllocator.h"
+
+#include "Pipeline.h"
+#include "DepthPrepassPipeline.h"
+#include "LightingPipeline.h"
+#include "ToneMappingPipeline.h"
+
+#include "DescriptorManager.h"
+#include "LightingDescriptorManager.h"
+#include "ToneMappingDescriptorManager.h"
+
+#include "GBuffer.h"
+#include "IBLSystem.h"
+#include "LightingSystem.h"
+#include "ShadowSystem.h"
 
 #include "Camera.h"
-#include "CommandSystem.h"
-#include "CubeMapDescriptorManager.h"
-#include "CubeMapPipeline.h"
-#include "DepthPrepassPipeline.h"
-#include "DescriptorManager.h"
-#include "Image.h"
-#include "Instance.h"
-#include "LightingDescriptorManager.h"
-#include "LightingPipeline.h"
-#include "LightingSystem.h"
-#include "LogicalDevice.h"
-#include "Model.h"
-#include "PhysicalDevice.h"
-#include "Pipeline.h"
-#include "SwapChain.h"
-#include "SyncObjects.h"
-#include "Texture.h"
-#include "ToneMappingDescriptorManager.h"
-#include "ToneMappingPipeline.h"
-#include "VulkanAllocator.h"
-#include "Window.h"
-#include "ShadowSystem.h"
-#include "GBuffer.h"
 #include "CameraController.h"
-#include "IBLSystem.h"
+
+#include "SyncObjects.h"
 #include "RenderPassRecorder.h"
+
+#include "Model.h"
+#include "Buffer.h"
 
 class Renderer final
 {
