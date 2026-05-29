@@ -43,6 +43,7 @@ void CameraController::printControls() const
     std::cout << "F9  - Shadow Visibility\n";
     std::cout << "F10 - Toggle FPS printing\n";
     std::cout << "F11 - Toggle Cinematic Camera\n";
+    std::cout << "F12 - Toggle Fullscreen\n";
     std::cout << "\n===================================================\n\n";
 }
 
@@ -128,7 +129,14 @@ void CameraController::handleInput(
             startCinematic();
         }
     }
+    if (isKeyPressedOnce(window, GLFW_KEY_F))
+    {
+        window.toggleFullscreen();
 
+        std::cout << "Fullscreen: "
+            << (window.isFullscreen() ? "enabled" : "disabled")
+            << '\n';
+    }
     auto setDebugMode = [&](int mode, const char* name)
         {
             debugMode = mode;

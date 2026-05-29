@@ -37,8 +37,12 @@ void Window::pollEvents() {
     glfwPollEvents();
 }
 
-void Window::framebufferResizeCallback(GLFWwindow* window, int, int) {
+void Window::framebufferResizeCallback(GLFWwindow* window, int width, int height)
+{
     auto* self = reinterpret_cast<Window*>(glfwGetWindowUserPointer(window));
+
+    self->m_Width = static_cast<uint32_t>(width);
+    self->m_Height = static_cast<uint32_t>(height);
     self->framebufferResized = true;
 }
 void Window::scrollCallback(GLFWwindow* window, double, double yOffset)
@@ -52,4 +56,59 @@ float Window::consumeScrollOffsetY()
     float value = scrollOffsetY;
     scrollOffsetY = 0.0f;
     return value;
+}
+
+void Window::toggleFullscreen()
+{
+    m_IsFullscreen = !m_IsFullscreen;
+
+    if (m_IsFullscreen)
+    {
+        glfwGetWindowPos(m_Window, &m_WindowedX, &m_WindowedY);
+        glfwGetWindowSize(m_Window, &m_WindowedWidth, &m_WindowedHeight);
+
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+
+        if (!monitor)
+        {
+            m_IsFullscreen = false;
+            return;
+        }
+
+        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+
+        if (!mode)
+        {
+            m_IsFullscreen = false;
+            return;
+        }
+
+        glfwSetWindowMonitor(
+            m_Window,
+            monitor,
+            0,
+            0,
+            mode->width,
+            mode->height,
+            mode->refreshRate);
+
+        m_Width = static_cast<uint32_t>(mode->width);
+        m_Height = static_cast<uint32_t>(mode->height);
+    }
+    else
+    {
+        glfwSetWindowMonitor(
+            m_Window,
+            nullptr,
+            m_WindowedX,
+            m_WindowedY,
+            m_WindowedWidth,
+            m_WindowedHeight,
+            0);
+
+        m_Width = static_cast<uint32_t>(m_WindowedWidth);
+        m_Height = static_cast<uint32_t>(m_WindowedHeight);
+    }
+
+    framebufferResized = true;
 }

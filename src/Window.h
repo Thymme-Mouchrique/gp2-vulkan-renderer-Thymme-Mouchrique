@@ -15,12 +15,23 @@ public:
     bool shouldClose() const;
     void pollEvents();
     float consumeScrollOffsetY();
+
+    void toggleFullscreen();
+    bool isFullscreen() const { return m_IsFullscreen; }
+
     bool framebufferResized = false;
 
 private:
     GLFWwindow* m_Window = nullptr;
     uint32_t m_Width = 0;
     uint32_t m_Height = 0;
+
+    bool m_IsFullscreen = false;
+
+    int m_WindowedX = 0;
+    int m_WindowedY = 0;
+    int m_WindowedWidth = 0;
+    int m_WindowedHeight = 0;
 
     float scrollOffsetY = 0.0f;
 
