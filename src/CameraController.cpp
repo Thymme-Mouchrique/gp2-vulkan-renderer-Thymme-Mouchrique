@@ -211,43 +211,45 @@ void CameraController::startCinematic()
 
     m_CinematicPath.clear();
 
+    m_CinematicPath.clear();
+
     m_CinematicPath.push_back({
-        glm::vec3(-10.367f, 1.31f, 0.0f),
-        glm::radians(-0.14324f),
-        glm::radians(0.716017f),
+        glm::vec3(-10.0f, 1.3f, 0.0f),
+        glm::radians(0.0f),
+        glm::radians(0.0f),
+        60.0f,
+        8.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(5.5f, 1.3f, 0.0f),
+        glm::radians(0.0f),
+        glm::radians(0.0f),
+        60.0f,
+        5.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(4.5f, 2.8f, 1.5f),
+        glm::radians(-14.0f),
+        glm::radians(-30.0f),
+        60.0f,
+        5.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(10.0f, 5.0f, -4.0f),
+        glm::radians(-2.0f),
+        glm::radians(180.0f),
         60.0f,
         10.0f
         });
 
     m_CinematicPath.push_back({
-        glm::vec3(5.6f, 1.31f, 0.0f),
-        glm::radians(-0.286479f),
-        glm::radians(-1.43257f),
+        glm::vec3(10.0f, 5.0f, 3.5f),
+        glm::radians(-2.0f),
+        glm::radians(180.0f),
         60.0f,
-        5.0f
-        });
-
-    m_CinematicPath.push_back({
-        glm::vec3(4.5083f, 2.79393f, 1.49829f),
-        glm::radians(-13.9786f),
-        glm::radians(-28.715f),
-        60.f,
-        5.0f
-        });
-
-    m_CinematicPath.push_back({
-        glm::vec3(9.89376f, 4.9933f, -3.97188f),
-        glm::radians(-2.14859f),
-        glm::radians(180.f),
-        60.f,
-        8.0f
-        });
-
-    m_CinematicPath.push_back({
-        glm::vec3(9.94256f, 4.9933f, 3.41882f),
-        glm::radians(-2.14859f),
-        glm::radians(180.f),
-        60.f,
         5.0f
         });
 
@@ -259,11 +261,27 @@ void CameraController::startCinematic()
         4.0f
         });
 
-    // start pos
     m_CinematicPath.push_back({
-        glm::vec3(-10.367f, 1.31f, 0.0f),
-        glm::radians(-0.14324f),
-        glm::radians(0.716017f),
+        glm::vec3(-8.0f, 8.0f, -0.25f),
+        glm::radians(-20.0f),
+        glm::radians(0.0f),
+        60.0f,
+        10.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(3.0f, 8.0f, -0.25f),
+        glm::radians(-20.0f),
+        glm::radians(0.0f),
+        60.0f,
+        4.0f
+        });
+    
+    //start pos
+    m_CinematicPath.push_back({
+        glm::vec3(-10.0f, 1.3f, 0.0f),
+        glm::radians(0.0f),
+        glm::radians(0.0f),
         60.0f,
         5.0f
         });
@@ -359,4 +377,35 @@ float CameraController::lerpAngle(float a, float b, float t)
     }
 
     return a + difference * t;
+}
+
+float CameraController::cinematicProgress() const
+{
+    if (m_CinematicPath.size() < 2)
+    {
+        return 0.0f;
+    }
+
+    float totalDuration = 0.0f;
+
+    for (size_t i = 0; i + 1 < m_CinematicPath.size(); ++i)
+    {
+        totalDuration += m_CinematicPath[i].durationSeconds;
+    }
+
+    if (totalDuration <= 0.001f)
+    {
+        return 0.0f;
+    }
+
+    float elapsed = 0.0f;
+
+    for (int i = 0; i < m_CinematicSegment; ++i)
+    {
+        elapsed += m_CinematicPath[static_cast<size_t>(i)].durationSeconds;
+    }
+
+    elapsed += m_CinematicTimer;
+
+    return std::clamp(elapsed / totalDuration, 0.0f, 1.0f);
 }

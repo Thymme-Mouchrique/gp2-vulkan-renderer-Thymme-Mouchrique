@@ -27,6 +27,8 @@ public:
 
     void updateFpsCounter(float deltaTime);
 
+    bool cinematicActive() const { return m_CinematicActive; }
+    float cinematicProgress() const;
 private:
     struct CinematicKeyframe
     {

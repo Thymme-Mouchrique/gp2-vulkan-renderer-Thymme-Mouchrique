@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <vector>
+#include <algorithm>
 
 #include "Camera.h"
 #include "CommandSystem.h"
@@ -86,7 +87,7 @@ private:
     VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features) const;
 
     VkFormat findDepthFormat() const;
-
+    static float smoothStep(float edge0, float edge1, float x);
 private:
     Window& m_Window;
     Instance& m_Instance;

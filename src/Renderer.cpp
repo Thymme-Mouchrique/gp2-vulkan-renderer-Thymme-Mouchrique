@@ -175,10 +175,37 @@ void Renderer::drawFrame()
 
     if (m_AnimateSun)
     {
-        m_SunAnimationTime += deltaTime * 0.35f;
+        if (m_CameraController.cinematicActive())
+        {
+            const float t = m_CameraController.cinematicProgress();
 
-        glm::vec3 direction = glm::normalize(glm::vec3(std::cos(m_SunAnimationTime) * 0.65f, -5.45f,std::sin(m_SunAnimationTime) * 0.65f));
-        m_ShadowSystem.setLightDirection(direction);
+            // Slow cinematic arc: side light -> overhead-ish -> opposite side.
+            const float angle = glm::mix(glm::radians(-55.0f), glm::radians(55.0f), t);
+
+            // Keep Y strongly negative because this is the direction the light travels.
+            // Less negative = lower sun / longer shadows
+            const float elevation = glm::mix(-2.2f, -4.2f, smoothStep(0.0f, 1.0f, t));
+
+            glm::vec3 direction = glm::normalize(glm::vec3(
+                std::sin(angle) * 1.4f,
+                elevation,
+                std::cos(angle) * 1.4f
+            ));
+
+            m_ShadowSystem.setLightDirection(direction);
+        }
+        else
+        {
+            m_SunAnimationTime += deltaTime * 0.35f;
+
+            glm::vec3 direction = glm::normalize(glm::vec3(
+                std::cos(m_SunAnimationTime) * 0.65f,
+                -5.45f,
+                std::sin(m_SunAnimationTime) * 0.65f
+            ));
+
+            m_ShadowSystem.setLightDirection(direction);
+        }
     }
     else
     {
@@ -661,4 +688,10 @@ void Renderer::transitionImage(
     dependencyInfo.pImageMemoryBarriers = &barrier;
 
     vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+}
+
+float Renderer::smoothStep(float edge0, float edge1, float x)
+{
+    float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
 }
