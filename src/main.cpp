@@ -15,7 +15,7 @@
 #include "Renderer.h"
 #include "VulkanGlobals.h"
 
-constexpr uint32_t WIDTH = 1080;
+constexpr uint32_t WIDTH = 1280;
 constexpr uint32_t HEIGHT = 720;
 
 #ifdef NDEBUG

@@ -179,18 +179,34 @@ void Renderer::drawFrame()
         {
             const float t = m_CameraController.cinematicProgress();
 
-            // Slow cinematic arc: side light -> overhead-ish -> opposite side.
-            const float angle = glm::mix(glm::radians(-55.0f), glm::radians(55.0f), t);
+            glm::vec3 direction{};
 
-            // Keep Y strongly negative because this is the direction the light travels.
-            // Less negative = lower sun / longer shadows
-            const float elevation = glm::mix(-2.2f, -4.2f, smoothStep(0.0f, 1.0f, t));
+            if (t < 0.28f)
+            {
+                const float localT = smoothStep(0.0f, 0.28f, t);
 
-            glm::vec3 direction = glm::normalize(glm::vec3(
-                std::sin(angle) * 1.4f,
-                elevation,
-                std::cos(angle) * 1.4f
-            ));
+                const float angle = glm::mix(glm::radians(-18.0f), glm::radians(18.0f), localT);
+                const float elevation = glm::mix(-4.8f, -3.2f, localT);
+
+                direction = glm::normalize(glm::vec3(
+                    std::sin(angle) * 0.8f,
+                    elevation,
+                    std::cos(angle) * 0.8f
+                ));
+            }
+            else
+            {
+                const float localT = smoothStep(0.28f, 1.0f, t);
+
+                const float angle = glm::mix(glm::radians(18.0f), glm::radians(65.0f), localT);
+                const float elevation = glm::mix(-3.2f, -2.2f, localT);
+
+                direction = glm::normalize(glm::vec3(
+                    std::sin(angle) * 1.4f,
+                    elevation,
+                    std::cos(angle) * 1.4f
+                ));
+            }
 
             m_ShadowSystem.setLightDirection(direction);
         }

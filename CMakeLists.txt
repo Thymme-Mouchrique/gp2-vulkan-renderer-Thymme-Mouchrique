@@ -141,7 +141,19 @@ add_executable(${PROJECT_NAME}
 
     src/ShadowSystem.h
     src/ShadowSystem.cpp
- "src/GBuffer.h" "src/GBuffer.cpp" "src/CameraController.h" "src/CameraController.cpp" "src/IBLSystem.h" "src/IBLSystem.cpp" "src/RenderPassRecorder.h" "src/RenderPassRecorder.cpp")
+
+    src/GBuffer.h
+    src/GBuffer.cpp
+
+    src/CameraController.h
+    src/CameraController.cpp
+
+    src/IBLSystem.h
+    src/IBLSystem.cpp
+
+    src/RenderPassRecorder.h
+    src/RenderPassRecorder.cpp
+)
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
@@ -157,8 +169,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    ASSET_DIR=\"assets\"
-    TEXTURE_DIR=\"textures\"
+    ASSET_DIR=\"resources\"
+    TEXTURE_DIR=\"resources/textures\"
     SHADER_DIR=\"shaders\"
 )
 
@@ -269,6 +281,5 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SHADOW_VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.vert.spv"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SHADOW_FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/shadow.frag.spv"
 
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/textures" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/resources" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/resources"
 )
