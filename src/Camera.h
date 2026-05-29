@@ -21,6 +21,9 @@ public:
     float pitch() const { return m_Pitch; }
     float yaw() const { return m_Yaw; }
 
+    void setFov(float fovDegrees) { m_Fov = fovDegrees; }
+    float fov() const { return m_Fov; }
+
     glm::mat4 view() const;
     glm::mat4 projection() const { return m_Projection; }
 

@@ -54,7 +54,7 @@ void LightingSystem::updateLightBuffer(uint32_t currentFrame, const glm::vec3& d
 
     lightBuffer.lightCount = 1;
 
-    lightBuffer.lights[0].position = glm::vec3(9.0f, 2.0f, 0.0f);
+    lightBuffer.lights[0].position = glm::vec3(9.0f, 1.0f, 0.0f);
     lightBuffer.lights[0].intensityCandela = 50.0f;
     lightBuffer.lights[0].color = glm::vec3(1.0f, 0.7f, 0.4f);
     lightBuffer.lights[0].radiusMeters = 25.0f;

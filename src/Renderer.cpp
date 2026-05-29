@@ -56,7 +56,6 @@ void Renderer::initializeRenderer()
         m_Allocator,
         m_CommandSystem,
         MAX_FRAMES_IN_FLIGHT);
-
     createPipelines();
 
     loadScene();

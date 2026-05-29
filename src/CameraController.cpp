@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <iostream>
+#include <cmath>
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+#include <glm/gtc/constants.hpp>
 
 void CameraController::printControls() const
 {
@@ -40,6 +42,7 @@ void CameraController::printControls() const
     std::cout << "F8  - Alpha Channel\n";
     std::cout << "F9  - Shadow Visibility\n";
     std::cout << "F10 - Toggle FPS printing\n";
+    std::cout << "F11 - Toggle Cinematic Camera\n";
     std::cout << "\n===================================================\n\n";
 }
 
@@ -94,6 +97,37 @@ void CameraController::handleInput(
             << (m_PrintFps ? "enabled" : "disabled")
             << '\n';
     }
+    if (isKeyPressedOnce(window, GLFW_KEY_P))
+    {
+        const glm::vec3 pos = camera.position();
+
+        std::cout
+            << "Camera keyframe:\n"
+            << "m_CinematicPath.push_back({\n"
+            << "    glm::vec3("
+            << pos.x << "f, "
+            << pos.y << "f, "
+            << pos.z << "f),\n"
+            << "    glm::radians("
+            << glm::degrees(camera.pitch()) << "f),\n"
+            << "    glm::radians("
+            << glm::degrees(camera.yaw()) << "f),\n"
+            << "    "
+            << camera.fov() << "f,\n"
+            << "    3.0f\n"
+            << "});\n";
+    }
+    if (isKeyPressedOnce(window, GLFW_KEY_F11))
+    {
+        if (m_CinematicActive)
+        {
+            stopCinematic();
+        }
+        else
+        {
+            startCinematic();
+        }
+    }
 
     auto setDebugMode = [&](int mode, const char* name)
         {
@@ -111,10 +145,15 @@ void CameraController::handleInput(
     if (isKeyPressedOnce(window, GLFW_KEY_F8)) setDebugMode(7, "Alpha channel");
     if (isKeyPressedOnce(window, GLFW_KEY_F9)) setDebugMode(8, "Shadow visibility");
 
+    if (m_CinematicActive)
+    {
+        updateCinematic(camera, deltaTime);
+        return;
+    }
+
     camera.updateMouseLook(window);
     camera.updateMovement(window, deltaTime);
 }
-
 void CameraController::updateFpsCounter(float deltaTime)
 {
     ++m_FpsFrameCounter;
@@ -154,4 +193,153 @@ bool CameraController::isKeyPressedOnce(Window& window, int key)
     m_PreviousKeyStates[static_cast<size_t>(key)] = isPressed;
 
     return isPressed && !wasPressed;
+}
+
+void CameraController::startCinematic()
+{
+    m_CinematicActive = true;
+    m_CinematicSegment = 0;
+    m_CinematicTimer = 0.0f;
+
+    m_CinematicPath.clear();
+
+    m_CinematicPath.push_back({
+        glm::vec3(-10.367f, 1.31f, 0.0f),
+        glm::radians(-0.14324f),
+        glm::radians(0.716017f),
+        60.0f,
+        10.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(5.6f, 1.31f, 0.0f),
+        glm::radians(-0.286479f),
+        glm::radians(-1.43257f),
+        60.0f,
+        5.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(4.5083f, 2.79393f, 1.49829f),
+        glm::radians(-13.9786f),
+        glm::radians(-28.715f),
+        60.f,
+        5.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(9.89376f, 4.9933f, -3.97188f),
+        glm::radians(-2.14859f),
+        glm::radians(180.f),
+        60.f,
+        8.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(9.94256f, 4.9933f, 3.41882f),
+        glm::radians(-2.14859f),
+        glm::radians(180.f),
+        60.f,
+        5.0f
+        });
+
+    m_CinematicPath.push_back({
+        glm::vec3(2.0f, 5.8f, -4.0f),
+        glm::radians(-22.0f),
+        glm::radians(25.0f),
+        58.0f,
+        4.0f
+        });
+
+    std::cout << "Cinematic camera: started\n";
+}
+
+void CameraController::stopCinematic()
+{
+    m_CinematicActive = false;
+    m_CinematicSegment = 0;
+    m_CinematicTimer = 0.0f;
+
+    std::cout << "Cinematic camera: stopped\n";
+}
+
+void CameraController::updateCinematic(Camera& camera, float deltaTime)
+{
+    if (m_CinematicPath.size() < 2)
+    {
+        stopCinematic();
+        return;
+    }
+
+    if (m_CinematicSegment >= static_cast<int>(m_CinematicPath.size()) - 1)
+    {
+        stopCinematic();
+        return;
+    }
+
+    const CinematicKeyframe& from = m_CinematicPath[static_cast<size_t>(m_CinematicSegment)];
+    const CinematicKeyframe& to = m_CinematicPath[static_cast<size_t>(m_CinematicSegment + 1)];
+
+    m_CinematicTimer += deltaTime;
+
+    float t = m_CinematicTimer / std::max(from.durationSeconds, 0.001f);
+
+    if (t >= 1.0f)
+    {
+        camera.setPosition(to.position);
+        camera.setRotation(to.pitchRadians, to.yawRadians);
+        camera.setFov(to.fovDegrees);
+
+        ++m_CinematicSegment;
+        m_CinematicTimer = 0.0f;
+
+        if (m_CinematicSegment >= static_cast<int>(m_CinematicPath.size()) - 1)
+        {
+            stopCinematic();
+        }
+
+        return;
+    }
+
+    t = smoothStep(std::clamp(t, 0.0f, 1.0f));
+
+    const glm::vec3 position =
+        from.position * (1.0f - t) +
+        to.position * t;
+
+    const float pitch = lerp(from.pitchRadians, to.pitchRadians, t);
+    const float yaw = lerpAngle(from.yawRadians, to.yawRadians, t);
+    const float fov = lerp(from.fovDegrees, to.fovDegrees, t);
+
+    camera.setPosition(position);
+    camera.setRotation(pitch, yaw);
+    camera.setFov(fov);
+}
+
+float CameraController::smoothStep(float t)
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+float CameraController::lerp(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
+
+float CameraController::lerpAngle(float a, float b, float t)
+{
+    float difference = b - a;
+
+    while (difference > glm::pi<float>())
+    {
+        difference -= glm::two_pi<float>();
+    }
+
+    while (difference < -glm::pi<float>())
+    {
+        difference += glm::two_pi<float>();
+    }
+
+    return a + difference * t;
 }
